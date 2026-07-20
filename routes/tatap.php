@@ -1,0 +1,12 @@
+<?php
+
+use App\Http\Controllers\TatapController;
+use Illuminate\Support\Facades\Route;
+
+Route::prefix('tatap')->group(function () {
+    Route::get('/', [TatapController::class, 'wallet'])->name('tatap.wallet');
+    Route::get('/scan', [TatapController::class, 'scan'])->name('tatap.scan');
+    Route::get('/top-up', [TatapController::class, 'topUp'])->name('tatap.topUp');
+    Route::get('/history', [TatapController::class, 'history'])->name('tatap.history');
+    Route::get('/profile', [TatapController::class, 'profile'])->name('tatap.profile');
+});
