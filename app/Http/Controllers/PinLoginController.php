@@ -9,7 +9,10 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
+use Laravel\Fortify\Contracts\LoginResponse as LoginResponseContract;
+use Symfony\Component\HttpFoundation\Response;
 
 class PinLoginController extends Controller
 {
@@ -33,7 +36,7 @@ class PinLoginController extends Controller
 
         if (! $userId) {
             return back()->withErrors([
-                'password' => 'No registered device found. Please sign up first.',
+                'password' => 'Incorrect Pin',
             ]);
         }
 
@@ -41,7 +44,7 @@ class PinLoginController extends Controller
 
         if (! $user) {
             return back()->withErrors([
-                'password' => 'Account not found.',
+                'password' => 'Incorrect Pin',
             ]);
         }
 
@@ -49,15 +52,19 @@ class PinLoginController extends Controller
             RateLimiter::hit('pin-login:'.$throttleKey, 60);
 
             return back()->withErrors([
-                'password' => 'Invalid PIN. Please try again.',
+                'password' => 'Incorrect Pin',
             ])->withInput(['pin_error' => true]);
         }
 
         RateLimiter::clear('pin-login:'.$throttleKey);
 
+        Log::info('PinLoginController: login successful for user '.$user->id);
+
         Auth::login($user);
 
-        return redirect()->route('tatap.wallet');
+        Log::info('PinLoginController: Auth::login completed, about to redirect');
+
+        return app(LoginResponseContract::class)->toResponse($request);
     }
 
     public function user(Request $request): JsonResponse

@@ -174,30 +174,42 @@ function onBlur(e: FocusEvent) {
 
         <!-- Numeric keypad -->
         <div class="grid w-full max-w-[280px] grid-cols-3 gap-3">
-            <template v-for="row in [['1','2','3'],['4','5','6'],['7','8','9'],['','','0']]" :key="row.join('')">
+            <template v-for="row in [['1','2','3'],['4','5','6'],['7','8','9']]" :key="row.join('')">
                 <button
                     v-for="key in row"
                     :key="key"
                     type="button"
-                    class="flex h-14 items-center justify-center rounded-2xl text-xl font-semibold transition-all duration-150 ease-[cubic-bezier(0.25,1,0.5,1)] select-none disabled:opacity-40 sm:h-16"
-                    :class="[
-                        key === ''
-                            ? 'pointer-events-none'
-                            : 'bg-gray-100 text-[#1C1C1E] hover:bg-gray-200 active:bg-gray-300 active:scale-95',
-                    ]"
-                    :disabled="disabled || key === ''"
+                    class="flex h-14 items-center justify-center rounded-2xl bg-gray-100 text-xl font-semibold text-[#1C1C1E] transition-all duration-150 ease-[cubic-bezier(0.25,1,0.5,1)] select-none hover:bg-gray-200 active:scale-95 active:bg-gray-300 disabled:opacity-40 sm:h-16"
+                    :disabled="disabled"
                     @mousedown.prevent
-                    @click="key && handleKey(key)"
+                    @click="handleKey(key)"
                 >
-                    <span v-if="key === ''" />
-                    <span v-else>{{ key }}</span>
+                    {{ key }}
                 </button>
             </template>
 
-            <!-- Backspace button -->
+            <!-- Bottom row: Clear, 0, Backspace -->
             <button
                 type="button"
-                class="flex h-14 items-center justify-center rounded-2xl bg-gray-100 text-[#1C1C1E] transition-all duration-150 hover:bg-gray-200 active:bg-gray-300 active:scale-95 select-none sm:h-16"
+                class="flex h-14 items-center justify-center rounded-2xl bg-red-50 text-sm font-semibold text-red-500 transition-all duration-150 select-none hover:bg-red-100 active:scale-95 active:bg-red-200 sm:h-16"
+                :disabled="disabled"
+                @mousedown.prevent
+                @click="handleClear"
+            >
+                Clear
+            </button>
+            <button
+                type="button"
+                class="flex h-14 items-center justify-center rounded-2xl bg-gray-100 text-xl font-semibold text-[#1C1C1E] transition-all duration-150 ease-[cubic-bezier(0.25,1,0.5,1)] select-none hover:bg-gray-200 active:scale-95 active:bg-gray-300 disabled:opacity-40 sm:h-16"
+                :disabled="disabled"
+                @mousedown.prevent
+                @click="handleKey('0')"
+            >
+                0
+            </button>
+            <button
+                type="button"
+                class="flex h-14 items-center justify-center rounded-2xl bg-gray-100 text-[#1C1C1E] transition-all duration-150 hover:bg-gray-200 active:scale-95 active:bg-gray-300 select-none sm:h-16"
                 :disabled="disabled"
                 @mousedown.prevent
                 @click="handleBackspace"
@@ -205,17 +217,6 @@ function onBlur(e: FocusEvent) {
                 <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M12 9.75L14.25 12m0 0l2.25 2.25M14.25 12l2.25-2.25M14.25 12L12 14.25m-2.58 4.92l-6.374-6.375a1.125 1.125 0 010-1.59L9.42 4.83c.21-.211.497-.33.795-.33H19.5a2.25 2.25 0 012.25 2.25v10.5a2.25 2.25 0 01-2.25 2.25h-9.284c-.298 0-.585-.119-.795-.33z" />
                 </svg>
-            </button>
-
-            <!-- Clear button -->
-            <button
-                type="button"
-                class="flex h-14 items-center justify-center rounded-2xl bg-red-50 text-red-500 text-sm font-semibold transition-all duration-150 hover:bg-red-100 active:bg-red-200 active:scale-95 select-none sm:h-16"
-                :disabled="disabled"
-                @mousedown.prevent
-                @click="handleClear"
-            >
-                Clear
             </button>
         </div>
     </div>

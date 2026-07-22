@@ -35,7 +35,7 @@ defineProps<{
                 <div>
                     <div
                         v-if="title || description"
-                        class="tatap-heading-block"
+                        class="tatap-heading-block text-center"
                     >
                         <h1>{{ title }}</h1>
                         <p v-if="description">{{ description }}</p>

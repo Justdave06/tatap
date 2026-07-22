@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { Head, router, setLayoutProps, usePage } from '@inertiajs/vue3';
 import { computed, ref, watch, watchEffect } from 'vue';
-import InputError from '@/components/InputError.vue';
 import PasskeyVerify from '@/components/PasskeyVerify.vue';
 import PinInput from '@/components/tatap/PinInput.vue';
 import TextLink from '@/components/TextLink.vue';
@@ -9,10 +8,6 @@ import { Spinner } from '@/components/ui/spinner';
 
 defineProps<{
     status?: string;
-    deviceUser?: {
-        name: string;
-        initial: string;
-    } | null;
 }>();
 
 const page = usePage();
@@ -63,7 +58,10 @@ function submitPin(completedPin: string) {
     router.post('/tatap/login', {
         password: completedPin,
     }, {
-        preserveState: true,
+        onError: (errors) => {
+            console.error('Login error:', errors);
+            processing.value = false;
+        },
         onFinish: () => {
             processing.value = false;
         },
@@ -89,25 +87,14 @@ function submitPin(completedPin: string) {
     </div>
 
     <div class="relative z-10">
-        <!-- User avatar (if device cookie found) -->
-        <div v-if="deviceUser" class="mb-6 flex items-center gap-3">
-            <div class="flex h-12 w-12 items-center justify-center rounded-full bg-[#10B981]/10 text-lg font-bold text-[#10B981]">
-                {{ deviceUser.initial }}
-            </div>
-            <div class="min-w-0 flex-1">
-                <p class="truncate text-sm font-semibold text-[#1C1C1E]">{{ deviceUser.name }}</p>
-            </div>
-        </div>
-
         <div class="tatap-field">
-            <label class="mb-1 block text-sm font-medium text-[#1C1C1E]">Enter your 4-digit PIN</label>
+            <label class="mb-1 block text-center text-sm font-medium text-[#1C1C1E]">Enter your 4-digit PIN</label>
             <PinInput
                 v-model="pin"
                 :length="4"
                 class="mt-2"
                 :disabled="processing"
             />
-            <InputError :message="errors.password" />
         </div>
 
         <Spinner v-if="processing" class="mt-4 mx-auto" />

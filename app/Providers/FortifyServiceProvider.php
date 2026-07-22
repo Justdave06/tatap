@@ -6,10 +6,8 @@ use App\Actions\Fortify\CreateNewUser;
 use App\Http\Responses\LoginResponse;
 use App\Http\Responses\LogoutResponse;
 use App\Http\Responses\RegisterResponse;
-use App\Models\User;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
@@ -42,28 +40,9 @@ class FortifyServiceProvider extends ServiceProvider
     private function configureViews(): void
     {
         Fortify::loginView(function (Request $request) {
-            $deviceUser = null;
-            $encryptedDeviceId = $request->cookie('tatap_device_id');
-
-            if ($encryptedDeviceId) {
-                try {
-                    $userId = (int) Crypt::decryptString($encryptedDeviceId);
-                    $user = User::find($userId);
-
-                    if ($user) {
-                        $deviceUser = [
-                            'name' => $user->name,
-                            'initial' => strtoupper(substr($user->name, 0, 1)),
-                        ];
-                    }
-                } catch (\Exception $e) {
-                    $deviceUser = null;
-                }
-            }
-
             return Inertia::render('auth/Login', [
                 'status' => $request->session()->get('status'),
-                'deviceUser' => $deviceUser,
+                'deviceUser' => null,
             ]);
         });
 
