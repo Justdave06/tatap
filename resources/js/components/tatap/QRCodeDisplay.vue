@@ -10,7 +10,7 @@ const qrValue = getQrPayload();
 <template>
     <div class="flex flex-col items-center gap-3 rounded-2xl bg-white p-5 shadow-[0_2px_12px_rgba(0,0,0,0.06)]">
         <p class="text-sm font-semibold text-[#1C1C1E]">
-            Scan to Receive Payment
+            Receive
         </p>
 
         <div

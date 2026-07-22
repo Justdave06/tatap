@@ -164,7 +164,7 @@ function handleRetryFromFailed() {
 </script>
 
 <template>
-    <Head title="Send Payment" />
+    <Head title="Scan to receive payment" />
 
     <!-- Phase: Keypad — Enter amount, then scan QR -->
     <div v-if="phase === 'keypad'" class="flex flex-col px-5 pt-4">
@@ -177,7 +177,7 @@ function handleRetryFromFailed() {
                 <ArrowLeft class="h-5 w-5 text-[#1C1C1E]" />
             </button>
             <div>
-                <h1 class="text-lg font-bold text-[#1C1C1E]">Send Payment</h1>
+                <h1 class="text-lg font-bold text-[#1C1C1E]">Scan to receive payment</h1>
                 <p class="text-xs text-gray-400">Enter amount, then scan customer's QR</p>
             </div>
         </div>

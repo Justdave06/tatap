@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { Head, router, setLayoutProps, usePage } from '@inertiajs/vue3';
-import { computed, ref, watch, watchEffect } from 'vue';
+import { Head, router, usePage } from '@inertiajs/vue3';
+import { computed, ref, watch } from 'vue';
 import PasskeyVerify from '@/components/PasskeyVerify.vue';
 import PinInput from '@/components/tatap/PinInput.vue';
 import TextLink from '@/components/TextLink.vue';
@@ -15,13 +15,6 @@ const pin = ref('');
 const processing = ref(false);
 const pinError = ref(false);
 const loginError = ref<string | null>(null);
-
-watchEffect(() => {
-    setLayoutProps({
-        title: 'Welcome back',
-        description: 'Enter your 4-digit PIN to access your Tatap wallet',
-    });
-});
 
 const errors = computed(() => page.props.errors as Record<string, string>);
 

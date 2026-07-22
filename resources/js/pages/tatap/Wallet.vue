@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { Head, router, usePage } from '@inertiajs/vue3';
 import {
-    ArrowDownToLine,
     ArrowRight,
     Banknote,
     CheckCircle,
+    HandCoins,
     Loader2,
     PlusCircle,
     ScanLine,
@@ -187,8 +187,8 @@ onUnmounted(() => {
                     <ScanLine class="h-5 w-5 text-[#10B981]" />
                 </div>
                 <div class="min-w-0 text-left">
-                    <p class="text-sm font-semibold text-[#1C1C1E]">Scan to Receive</p>
-                    <p class="text-[10px] text-gray-400">Scan customer's QR</p>
+                    <p class="text-sm font-semibold text-[#1C1C1E]">Receive</p>
+
                 </div>
             </button>
 
@@ -212,11 +212,11 @@ onUnmounted(() => {
                 @click="showReceiveSheet = true"
             >
                 <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#3B82F6]/10">
-                    <ArrowDownToLine class="h-5 w-5 text-[#3B82F6]" />
+                    <HandCoins class="h-5 w-5 text-[#3B82F6]" />
                 </div>
                 <div class="min-w-0 text-left">
-                    <p class="text-sm font-semibold text-[#1C1C1E]">Show QR Code</p>
-                    <p class="text-[10px] text-gray-400">Let the merchant scan you</p>
+                    <p class="text-sm font-semibold text-[#1C1C1E]">Pay</p>
+
                 </div>
             </button>
 
@@ -230,7 +230,6 @@ onUnmounted(() => {
                 </div>
                 <div class="min-w-0 text-left">
                     <p class="text-sm font-semibold text-[#1C1C1E]">Cash Out</p>
-                    <p class="text-[10px] text-gray-400">₱1,500 – ₱5,000</p>
                 </div>
             </button>
         </div>
