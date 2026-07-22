@@ -1,32 +1,74 @@
 <script setup lang="ts">
-import { Form, Head } from '@inertiajs/vue3';
-import { Eye, EyeOff, Lock, Mail } from '@lucide/vue';
-import { ref } from 'vue';
+import { Head, router, setLayoutProps, usePage } from '@inertiajs/vue3';
+import { computed, ref, watch, watchEffect } from 'vue';
 import InputError from '@/components/InputError.vue';
+import PasskeyVerify from '@/components/PasskeyVerify.vue';
+import PinInput from '@/components/tatap/PinInput.vue';
 import TextLink from '@/components/TextLink.vue';
-import { Checkbox } from '@/components/ui/checkbox';
 import { Spinner } from '@/components/ui/spinner';
-import { register } from '@/routes';
-import { store } from '@/routes/login';
-import { request } from '@/routes/password';
-
-defineOptions({
-    layout: {
-        title: 'Welcome back',
-        description: 'Enter your credentials to access your Tatap wallet',
-    },
-});
 
 defineProps<{
     status?: string;
-    canResetPassword: boolean;
+    deviceUser?: {
+        name: string;
+        initial: string;
+    } | null;
 }>();
 
-const showPassword = ref(false);
+const page = usePage();
+const pin = ref('');
+const processing = ref(false);
+const pinError = ref(false);
+const loginError = ref<string | null>(null);
 
-const togglePassword = (): void => {
-    showPassword.value = !showPassword.value;
-};
+watchEffect(() => {
+    setLayoutProps({
+        title: 'Welcome back',
+        description: 'Enter your 4-digit PIN to access your Tatap wallet',
+    });
+});
+
+const errors = computed(() => page.props.errors as Record<string, string>);
+
+watch(pin, (val) => {
+    if (val.length === 4 && !processing.value) {
+        submitPin(val);
+    }
+});
+
+watch(() => errors.value.password, (val) => {
+    if (val) {
+        processing.value = false;
+        pin.value = '';
+        loginError.value = val;
+        pinError.value = true;
+        setTimeout(() => {
+ pinError.value = false; 
+}, 300);
+    }
+});
+
+watch(() => errors.value, (val) => {
+    const errorMessages = Object.values(val).filter(Boolean);
+
+    if (errorMessages.length > 0) {
+        loginError.value = errorMessages[0];
+    }
+}, { deep: true });
+
+function submitPin(completedPin: string) {
+    processing.value = true;
+    loginError.value = null;
+
+    router.post('/tatap/login', {
+        password: completedPin,
+    }, {
+        preserveState: true,
+        onFinish: () => {
+            processing.value = false;
+        },
+    });
+}
 </script>
 
 <template>
@@ -34,117 +76,61 @@ const togglePassword = (): void => {
 
     <div
         v-if="status"
-        class="mb-4 rounded-xl bg-emerald-50 p-3 text-center text-sm font-medium text-emerald-600"
+        class="mb-3 rounded-xl bg-emerald-50 p-3 text-center text-sm font-medium text-emerald-600"
     >
         {{ status }}
     </div>
 
-    <Form
-        v-bind="store.form()"
-        :reset-on-success="['password']"
-        v-slot="{ errors, processing }"
-        class="relative z-10"
+    <div
+        v-if="loginError && !status"
+        class="mb-3 rounded-xl bg-red-50 p-3 text-center text-sm font-medium text-red-600"
     >
-        <div class="tatap-field">
-            <label for="email">Email address</label>
-            <div class="tatap-input-wrap">
-                <span class="tatap-leading">
-                    <Mail :size="18" />
-                </span>
-                <input
-                    id="email"
-                    type="email"
-                    name="email"
-                    required
-                    autofocus
-                    :tabindex="1"
-                    autocomplete="email"
-                    placeholder="you@example.com"
-                />
+        {{ loginError }}
+    </div>
+
+    <div class="relative z-10">
+        <!-- User avatar (if device cookie found) -->
+        <div v-if="deviceUser" class="mb-6 flex items-center gap-3">
+            <div class="flex h-12 w-12 items-center justify-center rounded-full bg-[#10B981]/10 text-lg font-bold text-[#10B981]">
+                {{ deviceUser.initial }}
             </div>
-            <InputError :message="errors.email" />
+            <div class="min-w-0 flex-1">
+                <p class="truncate text-sm font-semibold text-[#1C1C1E]">{{ deviceUser.name }}</p>
+            </div>
         </div>
 
         <div class="tatap-field">
-            <div class="mb-1 flex items-center justify-between">
-                <label for="password">Password</label>
-                <TextLink
-                    v-if="canResetPassword"
-                    :href="request()"
-                    class="!mb-0 !text-xs !font-semibold"
-                    :tabindex="5"
-                >
-                    Forgot password?
-                </TextLink>
-            </div>
-            <div class="tatap-input-wrap">
-                <span class="tatap-leading">
-                    <Lock :size="18" />
-                </span>
-                <input
-                    id="password"
-                    :type="showPassword ? 'text' : 'password'"
-                    name="password"
-                    required
-                    :tabindex="2"
-                    autocomplete="current-password"
-                    placeholder="Enter your password"
-                />
-                <button
-                    type="button"
-                    class="tatap-toggle-eye"
-                    :tabindex="3"
-                    aria-label="Toggle password visibility"
-                    @click="togglePassword"
-                >
-                    <EyeOff v-if="showPassword" :size="18" />
-                    <Eye v-else :size="18" />
-                </button>
-            </div>
+            <label class="mb-1 block text-sm font-medium text-[#1C1C1E]">Enter your 4-digit PIN</label>
+            <PinInput
+                v-model="pin"
+                :length="4"
+                class="mt-2"
+                :disabled="processing"
+            />
             <InputError :message="errors.password" />
         </div>
 
-        <div class="flex items-center gap-3">
-            <Checkbox id="remember" name="remember" :tabindex="4" />
-            <label for="remember" class="text-sm text-[#6B6D82]">
-                Remember me
-            </label>
+        <Spinner v-if="processing" class="mt-4 mx-auto" />
+
+        <!-- Forgot PIN -->
+        <p class="mt-4 text-center text-sm">
+            <TextLink href="/forgot-pin" class="!text-xs !font-semibold">
+                Forgot PIN?
+            </TextLink>
+        </p>
+
+        <!-- Face ID / Passkey -->
+        <div class="mt-4">
+            <PasskeyVerify
+                label="Login with Face ID"
+                loading-label="Authenticating..."
+                separator="or"
+            />
         </div>
 
-        <button
-            type="submit"
-            class="tatap-button mt-5"
-            :tabindex="5"
-            :disabled="processing"
-            data-test="login-button"
-        >
-            <Spinner v-if="processing" />
-            Log in
-        </button>
-    </Form>
-
-    <div class="tatap-divider">
-        <span>or continue with</span>
+        <p class="tatap-auth-footer">
+            Don't have an account?
+            <TextLink href="/register">Sign up</TextLink>
+        </p>
     </div>
-
-    <div class="tatap-social-row">
-        <button type="button" class="tatap-social-btn">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2c3 0 5.5 1.5 7 4l-3 3c-1-1.5-2.5-2-4-2s-3 .5-4 2l-3-3c1.5-2.5 4-4 7-4z"/><path d="M5 10l7 7 7-7"/></svg>
-            Apple
-        </button>
-        <button type="button" class="tatap-social-btn">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
-            Google
-        </button>
-    </div>
-
-    <p class="tatap-auth-footer">
-        Don't have an account?
-        <TextLink
-            :href="register()"
-            :tabindex="6"
-        >
-            Sign up
-        </TextLink>
-    </p>
 </template>

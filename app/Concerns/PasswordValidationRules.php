@@ -8,19 +8,19 @@ use Illuminate\Validation\Rules\Password;
 trait PasswordValidationRules
 {
     /**
-     * Get the validation rules used to validate passwords.
+     * Get the validation rules used to validate PINs.
      *
-     * @return array<int, Password|ValidationRule|array<mixed>|string>
+     * @return array<int, ValidationRule|array<mixed>|string>
      */
-    protected function passwordRules(): array
+    protected function pinRules(): array
     {
-        return ['required', 'string', Password::default(), 'confirmed'];
+        return ['required', 'string', 'size:4', 'digits:4'];
     }
 
     /**
-     * Get the validation rules used to validate the current password.
+     * Get the validation rules used to validate the current password (PIN).
      *
-     * @return array<int, Password|ValidationRule|array<mixed>|string>
+     * @return array<int, ValidationRule|array<mixed>|string>
      */
     protected function currentPasswordRules(): array
     {

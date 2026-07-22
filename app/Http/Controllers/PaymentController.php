@@ -1,0 +1,267 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Actions\VerifyPin;
+use App\Models\TatapTransaction;
+use App\Models\Wallet;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\RateLimiter;
+
+class PaymentController extends Controller
+{
+    private const PIN_THRESHOLD_AMOUNT = 100;
+
+    private const SCAN_ATTEMPT_LIMIT = 3;
+
+    private const SCAN_ATTEMPT_TTL = 60;
+
+    public function wallet(string $tatapId): JsonResponse
+    {
+        $wallet = Wallet::where('tatap_id', $tatapId)->with('user')->first();
+
+        if (! $wallet) {
+            return response()->json(['error' => 'Wallet not found'], 404);
+        }
+
+        return response()->json([
+            'tatap_id' => $wallet->tatap_id,
+            'name' => $wallet->user->name,
+            'balance' => (float) $wallet->balance,
+        ]);
+    }
+
+    public function pay(Request $request): JsonResponse
+    {
+        $request->validate([
+            'customer_tatap_id' => 'required|string',
+            'merchant_tatap_id' => 'required|string',
+            'amount' => 'required|numeric|min:0.01',
+            'pin' => 'nullable|string|size:4',
+        ]);
+
+        $customerTatapId = $request->customer_tatap_id;
+        $merchantTatapId = $request->merchant_tatap_id;
+        $amount = round((float) $request->amount, 2);
+        $pin = $request->input('pin');
+
+        if ($customerTatapId === $merchantTatapId) {
+            return response()->json(['error' => 'Cannot pay yourself'], 422);
+        }
+
+        $customerWallet = Wallet::where('tatap_id', $customerTatapId)->with('user')->first();
+        if (! $customerWallet) {
+            return response()->json(['error' => 'Customer wallet not found'], 404);
+        }
+
+        $requiresPin = $this->shouldRequirePin($customerTatapId, $amount);
+
+        if ($requiresPin && ! $pin) {
+            $reason = $amount > self::PIN_THRESHOLD_AMOUNT ? 'amount_exceeded' : 'frequent_scans';
+
+            return response()->json([
+                'requires_pin' => true,
+                'reason' => $reason,
+            ], 428);
+        }
+
+        if ($requiresPin && $pin) {
+            $verifyPin = new VerifyPin;
+            if (! $verifyPin->verify($customerWallet->user, $pin)) {
+                return response()->json(['error' => 'Invalid PIN'], 401);
+            }
+        }
+
+        $this->incrementScanAttempts($customerTatapId);
+
+        $result = DB::transaction(function () use ($customerTatapId, $merchantTatapId, $amount) {
+            $customerWallet = Wallet::where('tatap_id', $customerTatapId)->lockForUpdate()->first();
+            if (! $customerWallet) {
+                return ['error' => 'Customer wallet not found', 'status' => 404];
+            }
+
+            if ((float) $customerWallet->balance < $amount) {
+                return ['error' => 'Insufficient funds', 'status' => 422];
+            }
+
+            $merchantWallet = Wallet::where('tatap_id', $merchantTatapId)->lockForUpdate()->first();
+            if (! $merchantWallet) {
+                return ['error' => 'Merchant wallet not found', 'status' => 404];
+            }
+
+            $customerWallet->decrement('balance', $amount);
+            $merchantWallet->increment('balance', $amount);
+
+            $reference = 'TATAP-'.date('Ymd').'-'.strtoupper(substr(uniqid(), -6));
+
+            TatapTransaction::create([
+                'payer_wallet_id' => $customerWallet->id,
+                'payee_wallet_id' => $merchantWallet->id,
+                'amount' => $amount,
+                'type' => 'payment',
+                'reference' => $reference,
+                'status' => 'completed',
+            ]);
+
+            return [
+                'success' => true,
+                'customer_balance' => (float) $customerWallet->fresh()->balance,
+                'merchant_balance' => (float) $merchantWallet->fresh()->balance,
+                'reference' => $reference,
+            ];
+        });
+
+        if (isset($result['error'])) {
+            return response()->json(['error' => $result['error']], $result['status']);
+        }
+
+        return response()->json($result);
+    }
+
+    public function verifyPin(Request $request): JsonResponse
+    {
+        if (RateLimiter::tooManyAttempts('verify-pin:'.$request->ip(), 5)) {
+            return response()->json(['error' => 'Too many attempts. Please try again later.'], 429);
+        }
+
+        RateLimiter::hit('verify-pin:'.$request->ip(), 60);
+
+        $request->validate([
+            'tatap_id' => 'required|string',
+            'pin' => 'required|string|size:4',
+        ]);
+
+        $wallet = Wallet::where('tatap_id', $request->tatap_id)->with('user')->first();
+        if (! $wallet) {
+            return response()->json(['error' => 'Wallet not found'], 404);
+        }
+
+        $verifyPin = new VerifyPin;
+        $valid = $verifyPin->verify($wallet->user, $request->pin);
+
+        return response()->json(['valid' => $valid]);
+    }
+
+    public function topUp(Request $request): JsonResponse
+    {
+        $request->validate([
+            'tatap_id' => 'required|string',
+            'amount' => 'required|numeric|min:0.01',
+        ]);
+
+        $wallet = Wallet::where('tatap_id', $request->tatap_id)->lockForUpdate()->first();
+        if (! $wallet) {
+            return response()->json(['error' => 'Wallet not found'], 404);
+        }
+
+        $amount = round((float) $request->amount, 2);
+        $wallet->increment('balance', $amount);
+
+        $reference = 'TOPUP-'.date('Ymd').'-'.strtoupper(substr(uniqid(), -6));
+
+        TatapTransaction::create([
+            'payer_wallet_id' => $wallet->id,
+            'payee_wallet_id' => $wallet->id,
+            'amount' => $amount,
+            'type' => 'topup',
+            'reference' => $reference,
+            'status' => 'completed',
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'balance' => (float) $wallet->fresh()->balance,
+            'reference' => $reference,
+        ]);
+    }
+
+    public function transactions(Request $request, string $tatapId): JsonResponse
+    {
+        $wallet = Wallet::where('tatap_id', $tatapId)->first();
+        if (! $wallet) {
+            return response()->json(['error' => 'Wallet not found'], 404);
+        }
+
+        $transactions = TatapTransaction::where('payer_wallet_id', $wallet->id)
+            ->orWhere('payee_wallet_id', $wallet->id)
+            ->with(['payer.user', 'payee.user'])
+            ->orderByDesc('created_at')
+            ->limit(50)
+            ->get()
+            ->map(function ($tx) use ($wallet) {
+                $isPayer = $tx->payer_wallet_id === $wallet->id;
+
+                return [
+                    'id' => $tx->id,
+                    'type' => $tx->type,
+                    'amount' => (float) $tx->amount,
+                    'is_outgoing' => $isPayer && $tx->type === 'payment',
+                    'is_incoming' => ! $isPayer && $tx->type === 'payment',
+                    'reference' => $tx->reference,
+                    'status' => $tx->status,
+                    'date' => $tx->created_at->toISOString(),
+                ];
+            });
+
+        return response()->json($transactions);
+    }
+
+    public function cashOut(Request $request): JsonResponse
+    {
+        $request->validate([
+            'tatap_id' => 'required|string',
+            'amount' => 'required|numeric|min:0.01',
+        ]);
+
+        $wallet = Wallet::where('tatap_id', $request->tatap_id)->lockForUpdate()->first();
+        if (! $wallet) {
+            return response()->json(['error' => 'Wallet not found'], 404);
+        }
+
+        $amount = round((float) $request->amount, 2);
+
+        if ((float) $wallet->balance < $amount) {
+            return response()->json(['error' => 'Insufficient funds'], 422);
+        }
+
+        $wallet->decrement('balance', $amount);
+
+        $reference = 'CASHOUT-'.date('Ymd').'-'.strtoupper(substr(uniqid(), -6));
+
+        TatapTransaction::create([
+            'payer_wallet_id' => $wallet->id,
+            'payee_wallet_id' => $wallet->id,
+            'amount' => $amount,
+            'type' => 'cashout',
+            'reference' => $reference,
+            'status' => 'completed',
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'balance' => (float) $wallet->fresh()->balance,
+            'reference' => $reference,
+        ]);
+    }
+
+    private function shouldRequirePin(string $tatapId, float $amount): bool
+    {
+        if ($amount > self::PIN_THRESHOLD_AMOUNT) {
+            return true;
+        }
+
+        $attempts = Cache::get("scan_attempts:{$tatapId}", 0);
+
+        return $attempts >= self::SCAN_ATTEMPT_LIMIT;
+    }
+
+    private function incrementScanAttempts(string $tatapId): void
+    {
+        $key = "scan_attempts:{$tatapId}";
+        $attempts = Cache::get($key, 0);
+        Cache::put($key, $attempts + 1, self::SCAN_ATTEMPT_TTL);
+    }
+}

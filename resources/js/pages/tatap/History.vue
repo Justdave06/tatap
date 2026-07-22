@@ -2,10 +2,10 @@
 import { Head, router } from '@inertiajs/vue3';
 import { ArrowLeft } from '@lucide/vue';
 import TransactionItem from '@/components/tatap/TransactionItem.vue';
-import WalletCard from '@/components/tatap/WalletCard.vue';
 import { useTatap } from '@/composables/useTatap';
 
 const { getAllTransactions } = useTatap();
+const basePath = '/tatap';
 
 const allTransactions = getAllTransactions();
 </script>
@@ -18,7 +18,7 @@ const allTransactions = getAllTransactions();
             <button
                 type="button"
                 class="flex h-10 w-10 items-center justify-center rounded-xl bg-gray-100 transition-colors hover:bg-gray-200"
-                @click="router.visit('/tatap', { preserveState: true })"
+                @click="router.visit(basePath, { preserveState: true })"
             >
                 <ArrowLeft class="h-5 w-5 text-[#1C1C1E]" />
             </button>
@@ -26,10 +26,6 @@ const allTransactions = getAllTransactions();
                 <h1 class="text-lg font-bold text-[#1C1C1E]">Transaction History</h1>
                 <p class="text-xs text-gray-400">All your Tatap transactions</p>
             </div>
-        </div>
-
-        <div class="mb-5">
-            <WalletCard />
         </div>
 
         <div class="mb-3 flex items-center justify-between">

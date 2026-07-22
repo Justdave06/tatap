@@ -7,6 +7,12 @@ import { bunny } from 'laravel-vite-plugin/fonts';
 import { defineConfig } from 'vite';
 
 export default defineConfig({
+    base: '/',
+    server: {
+        allowedHosts: true,
+        cors: true,
+        origin: process.env.VITE_ORIGIN || 'http://localhost:5173',
+    },
     plugins: [
         laravel({
             input: ['resources/css/app.css', 'resources/js/app.ts'],

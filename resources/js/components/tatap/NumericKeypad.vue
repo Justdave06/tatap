@@ -28,7 +28,7 @@ function handleKey(key: string) {
                 v-for="key in row"
                 :key="key"
                 type="button"
-                class="group flex h-16 items-center justify-center rounded-2xl text-xl font-semibold transition-all duration-150 ease-[cubic-bezier(0.25,1,0.5,1)] select-none"
+                class="group flex h-14 items-center justify-center rounded-2xl text-xl font-semibold transition-all duration-150 ease-[cubic-bezier(0.25,1,0.5,1)] select-none sm:h-16"
                 :class="[
                     key === 'C'
                         ? 'bg-red-50 text-red-500 hover:bg-red-100 active:bg-red-200 active:scale-95'

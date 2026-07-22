@@ -1,24 +1,10 @@
 <script setup lang="ts">
 import { Head } from '@inertiajs/vue3';
-import { onMounted, ref } from 'vue';
 
 defineProps<{
     title?: string;
     description?: string;
 }>();
-
-const logoReady = ref(false);
-const formReady = ref(false);
-
-onMounted(() => {
-    requestAnimationFrame(() => {
-        logoReady.value = true;
-    });
-
-    setTimeout(() => {
-        formReady.value = true;
-    }, 600);
-});
 </script>
 
 <template>
@@ -41,18 +27,12 @@ onMounted(() => {
 
         <div class="tatap-phone">
             <div class="tatap-screen">
-                <div
-                    v-if="logoReady"
-                    class="tatap-brand"
-                >
+                <div class="tatap-brand">
                     <p class="tatap-wordmark">tatap</p>
                     <p class="tatap-tagline">Cashless micro-payments</p>
                 </div>
 
-                <div
-                    v-if="formReady"
-                    class="animate-form-slide-up"
-                >
+                <div>
                     <div
                         v-if="title || description"
                         class="tatap-heading-block"

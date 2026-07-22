@@ -2,8 +2,6 @@
 import { usePage, router } from '@inertiajs/vue3';
 import {
     Wallet,
-    ScanLine,
-    PlusCircle,
     Clock,
     User,
 } from '@lucide/vue';
@@ -13,17 +11,17 @@ const page = usePage();
 
 const currentPath = computed(() => page.url);
 
-const tabs = [
-    { name: 'Wallet', path: '/tatap', icon: Wallet },
-    { name: 'Receive', path: '/tatap/scan', icon: ScanLine },
-    { name: 'Top Up', path: '/tatap/top-up', icon: PlusCircle },
-    { name: 'History', path: '/tatap/history', icon: Clock },
-    { name: 'Profile', path: '/tatap/profile', icon: User },
-];
+const basePath = '/tatap';
+
+const tabs = computed(() => [
+    { name: 'Wallet', path: basePath, icon: Wallet },
+    { name: 'History', path: `${basePath}/history`, icon: Clock },
+    { name: 'Profile', path: `${basePath}/profile`, icon: User },
+]);
 
 function isActive(path: string): boolean {
-    if (path === '/tatap') {
-        return currentPath.value === '/tatap';
+    if (path === basePath) {
+        return currentPath.value === basePath;
     }
 
     return currentPath.value.startsWith(path);
@@ -35,8 +33,8 @@ function navigate(path: string) {
 </script>
 
 <template>
-    <div class="mx-auto flex min-h-screen max-w-[480px] flex-col bg-white">
-        <div class="flex-1 overflow-y-auto pb-24">
+    <div class="mx-auto flex min-h-screen min-h-[100dvh] w-full max-w-[480px] flex-col bg-white pt-[env(safe-area-inset-top)]">
+        <div class="flex-1 overflow-y-auto pb-28">
             <slot />
         </div>
 

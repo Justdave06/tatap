@@ -8,6 +8,7 @@ import { useTatap } from '@/composables/useTatap';
 import type { Channel } from '@/types/tatap';
 
 const { channels, calculateTopUpBreakdown, completeTopUp, formatCurrency } = useTatap();
+const basePath = '/tatap';
 
 type Step = 'amount' | 'processing' | 'success';
 
@@ -74,17 +75,21 @@ async function handleProceed() {
     await sleep(2000);
 
     // Step 2: Complete the top-up
-    const result = completeTopUp(num, channel.id, channel.name);
+    const result = await completeTopUp(num, channel.id, channel.name);
 
-    successRef.value = result.refNumber;
-    successCredited.value = result.credited;
-
-    step.value = 'success';
-    toast.success(`₱${result.credited.toFixed(2)} credited to your wallet!`, { duration: 3000 });
+    if (result.success) {
+        successRef.value = result.refNumber;
+        successCredited.value = result.credited;
+        step.value = 'success';
+        toast.success(result.message, { duration: 3000 });
+    } else {
+        step.value = 'amount';
+        toast.error(result.message, { duration: 3000 });
+    }
 }
 
 function handleDone() {
-    router.visit('/tatap', { preserveState: true });
+    router.visit(basePath, { preserveState: true });
 }
 
 function sleep(ms: number): Promise<void> {
@@ -100,7 +105,7 @@ function sleep(ms: number): Promise<void> {
             <button
                 type="button"
                 class="flex h-10 w-10 items-center justify-center rounded-xl bg-gray-100 transition-colors hover:bg-gray-200"
-                @click="step === 'amount' ? router.visit('/tatap', { preserveState: true }) : undefined"
+                @click="step === 'amount' ? router.visit(basePath, { preserveState: true }) : undefined"
             >
                 <ArrowLeft class="h-5 w-5 text-[#1C1C1E]" />
             </button>

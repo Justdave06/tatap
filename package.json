@@ -4,6 +4,7 @@
     "type": "module",
     "scripts": {
         "build": "vite build",
+        "build:mobile": "vite build && node -e \"const fs=require('fs');try{fs.unlinkSync('public/hot')}catch(e){}\"",
         "build:ssr": "vite build && vite build --ssr",
         "dev": "vite",
         "format": "prettier --write resources/",

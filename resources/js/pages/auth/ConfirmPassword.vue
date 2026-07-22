@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { Form, Head } from '@inertiajs/vue3';
+import { Form, Head, setLayoutProps } from '@inertiajs/vue3';
 import { Lock } from '@lucide/vue';
+import { watchEffect } from 'vue';
 import {
     index as confirmOptions,
     store as confirmStore,
@@ -10,11 +11,11 @@ import PasskeyVerify from '@/components/PasskeyVerify.vue';
 import { Spinner } from '@/components/ui/spinner';
 import { store } from '@/routes/password/confirm';
 
-defineOptions({
-    layout: {
+watchEffect(() => {
+    setLayoutProps({
         title: 'Confirm your password',
         description: 'Please confirm your password to continue.',
-    },
+    });
 });
 </script>
 

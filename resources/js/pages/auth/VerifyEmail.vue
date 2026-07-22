@@ -1,20 +1,22 @@
 <script setup lang="ts">
-import { Form, Head } from '@inertiajs/vue3';
+import { Form, Head, setLayoutProps } from '@inertiajs/vue3';
 import TextLink from '@/components/TextLink.vue';
 import { Spinner } from '@/components/ui/spinner';
 import { logout } from '@/routes';
 import { send } from '@/routes/verification';
+import { watchEffect } from 'vue';
 
-defineOptions({
-    layout: {
-        title: 'Verify your email',
-        description: "We've sent a verification link to your email. Please check your inbox.",
-    },
-});
 
 defineProps<{
     status?: string;
 }>();
+
+watchEffect(() => {
+    setLayoutProps({
+        title: 'Verify your email',
+        description: "We've sent a verification link to your email. Please check your inbox.",
+    });
+});
 </script>
 
 <template>

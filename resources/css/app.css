@@ -83,6 +83,23 @@
     ::file-selector-button {
         border-color: var(--color-gray-200, currentColor);
     }
+
+    html {
+        touch-action: manipulation;
+        -webkit-text-size-adjust: 100%;
+    }
+
+    body {
+        overscroll-behavior: none;
+        -webkit-touch-callout: none;
+        -webkit-user-select: none;
+        user-select: none;
+    }
+
+    input, textarea {
+        user-select: text;
+        -webkit-user-select: text;
+    }
 }
 
 @layer utilities {
@@ -316,17 +333,6 @@
         }
     }
 
-    @keyframes form-slide-up {
-        0% {
-            transform: translateY(40px);
-            opacity: 0;
-        }
-        100% {
-            transform: translateY(0);
-            opacity: 1;
-        }
-    }
-
     @keyframes auth-page-fade {
         0% {
             opacity: 0;
@@ -344,10 +350,6 @@
 
     .animate-logo-float {
         animation: logo-float 3s ease-in-out infinite;
-    }
-
-    .animate-form-slide-up {
-        animation: form-slide-up 0.5s cubic-bezier(0.25, 1, 0.5, 1) forwards;
     }
 
     .animate-auth-page-fade {
@@ -374,6 +376,7 @@
     .tatap-auth-bg {
         font-family: 'Inter', 'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
         min-height: 100vh;
+        min-height: 100dvh;
         display: flex;
         align-items: center;
         justify-content: center;
@@ -402,7 +405,47 @@
         border-radius: 32px;
         padding: 36px 26px 30px;
         position: relative;
-        overflow: hidden;
+    }
+
+    /* ── Mobile: remove phone frame, go full-screen ── */
+    @media (max-width: 640px) {
+        .tatap-auth-bg {
+            padding: 0;
+            align-items: stretch;
+            justify-content: stretch;
+        }
+
+        .tatap-phone {
+            width: 100%;
+            border-radius: 0;
+            padding: 0;
+            background: none;
+            box-shadow: none;
+            backdrop-filter: none;
+        }
+
+        .tatap-screen {
+            border-radius: 0;
+            padding: 24px 20px 30px;
+            min-height: 100vh;
+            min-height: 100dvh;
+        }
+
+        .tatap-screen::before,
+        .tatap-screen::after {
+            display: none;
+        }
+    }
+
+    /* ── PWA standalone mode ── */
+    @media (display-mode: standalone) {
+        .tatap-auth-bg {
+            padding-top: env(safe-area-inset-top, 20px);
+        }
+
+        .tatap-screen {
+            padding-top: calc(24px + env(safe-area-inset-top, 0px));
+        }
     }
 
     .tatap-screen::before {

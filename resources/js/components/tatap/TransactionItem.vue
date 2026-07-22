@@ -2,6 +2,7 @@
 import {
     ArrowUpRight,
     ArrowDownLeft,
+    Banknote,
     Clock,
 } from '@lucide/vue';
 import { useTatap } from '@/composables/useTatap';
@@ -51,11 +52,17 @@ return `Yesterday, ${time}`;
             :class="[
                 transaction.type === 'received'
                     ? 'bg-emerald-50 text-emerald-500'
-                    : 'bg-red-50 text-red-500',
+                    : transaction.type === 'cashout'
+                        ? 'bg-amber-50 text-amber-500'
+                        : 'bg-red-50 text-red-500',
             ]"
         >
             <ArrowDownLeft
                 v-if="transaction.type === 'received'"
+                class="h-5 w-5"
+            />
+            <Banknote
+                v-else-if="transaction.type === 'cashout'"
                 class="h-5 w-5"
             />
             <ArrowUpRight v-else class="h-5 w-5" />
@@ -76,7 +83,9 @@ return `Yesterday, ${time}`;
                 :class="[
                     transaction.type === 'received'
                         ? 'text-emerald-500'
-                        : 'text-[#1C1C1E]',
+                        : transaction.type === 'cashout'
+                            ? 'text-amber-500'
+                            : 'text-[#1C1C1E]',
                 ]"
             >
                 {{ transaction.type === 'received' ? '+' : '-' }}{{ formatCurrency(transaction.amount) }}

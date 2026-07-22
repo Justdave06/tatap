@@ -1,11 +1,6 @@
 import { reactive, computed } from 'vue';
 import type { Transaction, TopUpBreakdown, Channel } from '@/types/tatap';
 
-const MOCK_QR_PAYLOAD = {
-    customer_id: 'TTP-4091',
-    secure_token: 'tok_xyz',
-};
-
 interface TatapState {
     balance: number;
     transactions: Transaction[];
@@ -36,31 +31,12 @@ const channels: Channel[] = [
     },
 ];
 
-let txCounter = 0;
-
-function generateId(prefix: string): string {
-    return `${prefix}-${Date.now()}-${++txCounter}`;
-}
-
-function generateRefNumber(channelId: string): string {
-    const channelPrefix = channelId.toUpperCase();
-    const date = new Date();
-    const datePart = `${date.getFullYear()}${String(date.getMonth() + 1).padStart(2, '0')}${String(date.getDate()).padStart(2, '0')}`;
-    const seq = String(Math.floor(Math.random() * 9000) + 1000);
-
-    return `${channelPrefix}-${datePart}-${seq}`;
-}
-
-function validateRefNumber(ref: string): boolean {
-    return /^[A-Z]+-\d{8}-\d{4}$/.test(ref);
-}
-
 const state = reactive<TatapState>({
     balance: 0,
     transactions: [],
     userProfile: {
-        name: 'Dave',
-        id: 'TTP-4091',
+        name: 'Guest',
+        id: '',
     },
 });
 
@@ -68,72 +44,188 @@ function formatCurrency(n: number): string {
     return `₱${n.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
-function processPayment(amount: number, referenceNumber: string): { success: boolean; message: string } {
+function initWallet(userData: { name: string; id: string; balance: number }): void {
+    state.userProfile.name = userData.name;
+    state.userProfile.id = userData.id;
+    state.balance = userData.balance;
+}
+
+async function fetchBalance(): Promise<void> {
+    if (!state.userProfile.id) return;
+    try {
+        const res = await fetch(`/api/tatap/wallet/${state.userProfile.id}`);
+        if (res.ok) {
+            const data = await res.json();
+            state.balance = data.balance;
+        }
+    } catch {
+        // silent
+    }
+}
+
+interface ProcessPaymentResult {
+    success: boolean;
+    message: string;
+    merchantBalance?: number;
+    customerBalance?: number;
+    requiresPin?: boolean;
+    reason?: string;
+}
+
+async function processPayment(
+    customerTatapId: string,
+    merchantTatapId: string,
+    amount: number,
+    pin?: string,
+): Promise<ProcessPaymentResult> {
     if (amount <= 0) {
         return { success: false, message: 'Amount must be greater than ₱0.00' };
     }
 
+    try {
+        const body: Record<string, string | number> = {
+            customer_tatap_id: customerTatapId,
+            merchant_tatap_id: merchantTatapId,
+            amount,
+        };
+
+        if (pin) {
+            body.pin = pin;
+        }
+
+        const res = await fetch('/api/tatap/pay', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+            body: JSON.stringify(body),
+        });
+
+        const data = await res.json();
+
+        if (res.status === 428 && data.requires_pin) {
+            return {
+                success: false,
+                message: 'PIN verification required',
+                requiresPin: true,
+                reason: data.reason,
+            };
+        }
+
+        if (!res.ok) {
+            return { success: false, message: data.error || 'Payment failed' };
+        }
+
+        state.balance = data.merchant_balance;
+
+        state.transactions.unshift({
+            id: `txn-${Date.now()}`,
+            type: 'received',
+            amount,
+            description: 'Payment received from customer',
+            date: new Date().toISOString(),
+            status: 'completed',
+            channel: data.reference,
+        });
+
+        return {
+            success: true,
+            message: `${formatCurrency(amount)} received successfully`,
+            merchantBalance: data.merchant_balance,
+            customerBalance: data.customer_balance,
+        };
+    } catch {
+        return { success: false, message: 'Network error. Please try again.' };
+    }
+}
+
+const CASHOUT_MIN = 1500;
+const CASHOUT_MAX = 5000;
+
+async function cashOut(amount: number, channelId: string, channelName: string): Promise<{ success: boolean; message: string }> {
+    if (amount < CASHOUT_MIN) {
+        return { success: false, message: `Minimum cash out amount is ₱${CASHOUT_MIN.toLocaleString()}` };
+    }
+    if (amount > CASHOUT_MAX) {
+        return { success: false, message: `Maximum cash out amount is ₱${CASHOUT_MAX.toLocaleString()}` };
+    }
     if (amount > state.balance) {
         return { success: false, message: 'Insufficient balance' };
     }
 
-    const cleaned = referenceNumber.trim().toUpperCase();
+    try {
+        const res = await fetch('/api/tatap/cash-out', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+            body: JSON.stringify({
+                tatap_id: state.userProfile.id,
+                amount,
+            }),
+        });
 
-    if (!cleaned) {
-        return { success: false, message: 'Reference number is required' };
+        const data = await res.json();
+
+        if (!res.ok) {
+            return { success: false, message: data.error || 'Cash out failed' };
+        }
+
+        state.balance = data.balance;
+
+        state.transactions.unshift({
+            id: `txn-${Date.now()}`,
+            type: 'cashout',
+            amount,
+            description: `Cash out via ${channelName}`,
+            date: new Date().toISOString(),
+            status: 'completed',
+            channel: data.reference,
+        });
+
+        return { success: true, message: `${formatCurrency(amount)} cashed out successfully to ${channelName}` };
+    } catch {
+        return { success: false, message: 'Network error. Please try again.' };
     }
-
-    if (!validateRefNumber(cleaned)) {
-        return { success: false, message: 'Invalid reference number format. Expected: GCASH-XXXXXXXX-XXXX' };
-    }
-
-    state.balance = Math.round((state.balance - amount) * 100) / 100;
-
-    const transaction: Transaction = {
-        id: generateId('txn'),
-        type: 'sent',
-        amount,
-        description: `Paid via Tatap Scan`,
-        date: new Date().toISOString(),
-        status: 'completed',
-        channel: cleaned,
-    };
-
-    state.transactions.unshift(transaction);
-
-    return { success: true, message: `${formatCurrency(amount)} sent successfully` };
 }
 
 function calculateTopUpBreakdown(amount: number): TopUpBreakdown {
     const fee = Math.round(amount * 0.02 * 100) / 100;
     const credited = Math.round((amount - fee) * 100) / 100;
-
-    return {
-        total: amount,
-        fee,
-        credited,
-    };
+    return { total: amount, fee, credited };
 }
 
-function completeTopUp(amount: number, channelId: string, channelName: string): { refNumber: string; credited: number } {
+async function completeTopUp(amount: number, channelId: string, channelName: string): Promise<{ success: boolean; refNumber: string; credited: number; message: string }> {
     const breakdown = calculateTopUpBreakdown(amount);
-    const refNumber = generateRefNumber(channelId);
 
-    state.balance = Math.round((state.balance + breakdown.credited) * 100) / 100;
+    try {
+        const res = await fetch('/api/tatap/top-up', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+            body: JSON.stringify({
+                tatap_id: state.userProfile.id,
+                amount: breakdown.credited,
+            }),
+        });
 
-    const transaction: Transaction = {
-        id: generateId('txn'),
-        type: 'received',
-        amount: breakdown.credited,
-        description: `Top-up via ${channelName}`,
-        date: new Date().toISOString(),
-        status: 'completed',
-        channel: refNumber,
-    };
+        const data = await res.json();
 
-    state.transactions.unshift(transaction);
+        if (!res.ok) {
+            return { success: false, refNumber: '', credited: 0, message: data.error || 'Top-up failed' };
+        }
 
-    return { refNumber, credited: breakdown.credited };
+        state.balance = data.balance;
+
+        state.transactions.unshift({
+            id: `txn-${Date.now()}`,
+            type: 'received',
+            amount: breakdown.credited,
+            description: `Top-up via ${channelName}`,
+            date: new Date().toISOString(),
+            status: 'completed',
+            channel: data.reference,
+        });
+
+        return { success: true, refNumber: data.reference, credited: breakdown.credited, message: `${formatCurrency(breakdown.credited)} credited successfully` };
+    } catch {
+        return { success: false, refNumber: '', credited: 0, message: 'Network error. Please try again.' };
+    }
 }
 
 function getRecentTransactions(limit = 5): Transaction[] {
@@ -145,7 +237,14 @@ function getAllTransactions(): Transaction[] {
 }
 
 function getQrPayload(): string {
-    return JSON.stringify(MOCK_QR_PAYLOAD);
+    return JSON.stringify({
+        customer_id: state.userProfile.id,
+        secure_token: 'tok_' + btoa(state.userProfile.id),
+    });
+}
+
+function getMyTatapId(): string {
+    return state.userProfile.id;
 }
 
 export function useTatap() {
@@ -158,12 +257,18 @@ export function useTatap() {
         userName,
         channels,
         formatCurrency,
+        initWallet,
+        fetchBalance,
         processPayment,
+        receivePayment: processPayment,
+        cashOut,
+        cashoutMin: CASHOUT_MIN,
+        cashoutMax: CASHOUT_MAX,
         calculateTopUpBreakdown,
         completeTopUp,
-        validateRefNumber,
         getRecentTransactions,
         getAllTransactions,
         getQrPayload,
+        getMyTatapId,
     };
 }

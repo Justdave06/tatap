@@ -50,7 +50,7 @@ const { state, formatCurrency } = useTatap();
                 <p class="text-xs font-medium tracking-wider text-white/50 uppercase">
                     Available Balance
                 </p>
-                <p class="mt-1 text-4xl font-bold tracking-tight text-white">
+                <p class="mt-1 text-2xl font-bold tracking-tight text-white sm:text-4xl">
                     {{ formatCurrency(state.balance) }}
                 </p>
             </div>
