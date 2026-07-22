@@ -6,8 +6,8 @@ import laravel from 'laravel-vite-plugin';
 import { bunny } from 'laravel-vite-plugin/fonts';
 import { defineConfig } from 'vite';
 
-export default defineConfig({
-    base: '/',
+export default defineConfig(({ command }) => ({
+    base: command === 'build' ? '/build/' : '/',
     server: {
         allowedHosts: true,
         cors: true,
@@ -37,4 +37,4 @@ export default defineConfig({
             formVariants: true,
         }),
     ],
-});
+}));
