@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Head, router, usePage } from '@inertiajs/vue3';
 import { ArrowLeft, CheckCircle, XCircle, Lock } from '@lucide/vue';
-import { ref, onMounted } from 'vue';
+import { ref, onMounted, watch } from 'vue';
 import AmountDisplay from '@/components/tatap/AmountDisplay.vue';
 import NumericKeypad from '@/components/tatap/NumericKeypad.vue';
 import PinInput from '@/components/tatap/PinInput.vue';
@@ -123,13 +123,24 @@ async function handleScanDetected(value: string) {
     }
 }
 
+let pinTimeout: ReturnType<typeof setTimeout> | null = null;
+
+watch(customerPin, (val) => {
+    if (val.length === 4 && !pinProcessing.value && phase.value === 'pin_entry') {
+        handlePinSubmit(val);
+    }
+});
+
 async function handlePinSubmit(pin: string) {
-    if (!scanData.value) {
-return;
-}
+    if (!scanData.value || pinProcessing.value) return;
 
     pinProcessing.value = true;
     pinError.value = '';
+
+    pinTimeout = setTimeout(() => {
+        pinProcessing.value = false;
+        pinError.value = 'Request timed out. Please try again.';
+    }, 10000);
 
     try {
         const result = await processPayment(
@@ -139,10 +150,11 @@ return;
             pin,
         );
 
+        if (pinTimeout) clearTimeout(pinTimeout);
+        pinProcessing.value = false;
+
         if (result.requiresPin) {
             pinError.value = 'PIN is required for this transaction';
-            pinProcessing.value = false;
-
             return;
         }
 
@@ -155,12 +167,12 @@ return;
             failedMessage.value = result.message;
             phase.value = 'failed';
         }
-    } catch {
+    } catch (e) {
+        if (pinTimeout) clearTimeout(pinTimeout);
+        pinProcessing.value = false;
         failedMessage.value = 'Network error. Please try again.';
         phase.value = 'failed';
     }
-
-    pinProcessing.value = false;
 }
 
 function handlePinCancel() {
@@ -281,7 +293,6 @@ function handleRetryFromFailed() {
                 v-model="customerPin"
                 :length="4"
                 :disabled="pinProcessing"
-                @complete="handlePinSubmit"
             />
         </div>
 
