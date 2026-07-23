@@ -13,5 +13,9 @@ Route::middleware(['auth', 'verified'])->prefix('tatap')->group(function () {
     Route::get('/order-card', [TatapController::class, 'orderCard'])->name('tatap.orderCard');
     Route::post('/order-card', [PaymentController::class, 'orderCard'])->name('tatap.orderCard.submit');
     Route::get('/my-orders', [TatapController::class, 'myOrders'])->name('tatap.myOrders');
+    Route::get('/cards', [TatapController::class, 'cards'])->name('tatap.cards');
+    Route::post('/cards/block', [TatapController::class, 'blockCard'])->name('tatap.cards.block');
+    Route::post('/cards/disable', [TatapController::class, 'disableCard'])->name('tatap.cards.disable');
+    Route::post('/cards/activate', [TatapController::class, 'activateCard'])->name('tatap.cards.activate');
 });
 

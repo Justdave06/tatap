@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head, router, usePage } from '@inertiajs/vue3';
-import { CreditCard, LogOut, Shield, Package } from '@lucide/vue';
+import { CreditCard, LogOut, Shield, Package, IdCard } from '@lucide/vue';
 import { computed, ref, onMounted } from 'vue';
 import TatapCard from '@/components/tatap/TatapCard.vue';
 import { useTatap } from '@/composables/useTatap';
@@ -107,6 +107,20 @@ function goToOrderCard() {
                     <div class="min-w-0 text-left">
                         <p class="text-sm font-semibold text-[#1C1C1E]">Security</p>
                         <p class="text-[10px] text-gray-400">PIN, 2FA, passkeys</p>
+                    </div>
+                </button>
+
+                <button
+                    type="button"
+                    class="flex w-full items-center gap-3 rounded-2xl bg-[#F2F2F7] p-4 transition-all duration-200 hover:bg-gray-200 active:scale-[0.98]"
+                    @click="router.visit('/tatap/cards', { preserveState: true })"
+                >
+                    <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#10B981]/10">
+                        <IdCard class="h-5 w-5 text-[#10B981]" />
+                    </div>
+                    <div class="min-w-0 text-left">
+                        <p class="text-sm font-semibold text-[#1C1C1E]">Cards Management</p>
+                        <p class="text-[10px] text-gray-400">Manage active, blocked &amp; disabled cards</p>
                     </div>
                 </button>
 

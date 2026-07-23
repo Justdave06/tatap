@@ -4,7 +4,10 @@ namespace App\Http\Controllers;
 
 use App\Models\CardOrder;
 use App\Models\TatapTransaction;
+use App\Models\UserCard;
 use App\Models\Wallet;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -127,6 +130,124 @@ class TatapController extends Controller
 
         return $this->renderPage('MyOrders', [
             'orders' => $orders,
+        ]);
+    }
+
+    public function cards(): Response
+    {
+        $user = Auth::user();
+        $cards = UserCard::where('user_id', $user->id)->latest()->get()->map(fn ($c) => [
+            'id' => $c->id,
+            'card_number' => $c->card_number,
+            'status' => $c->status,
+            'blocked_at' => $c->blocked_at?->toISOString(),
+            'block_reason' => $c->block_reason,
+            'created_at' => $c->created_at->toISOString(),
+        ]);
+
+        return $this->renderPage('CardsManagement', [
+            'cards' => $cards,
+        ]);
+    }
+
+    public function blockCard(Request $request): JsonResponse
+    {
+        $request->validate([
+            'card_id' => 'required|integer|exists:user_cards,id',
+            'reason' => 'nullable|string|max:500',
+        ]);
+
+        $card = UserCard::where('id', $request->card_id)
+            ->where('user_id', Auth::id())
+            ->first();
+
+        if (! $card) {
+            return response()->json(['error' => 'Card not found'], 404);
+        }
+
+        if ($card->status !== 'active') {
+            return response()->json(['error' => 'Card is not active'], 422);
+        }
+
+        $card->block($request->reason);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Card has been blocked',
+            'card' => [
+                'id' => $card->id,
+                'card_number' => $card->card_number,
+                'status' => $card->status,
+                'blocked_at' => $card->blocked_at?->toISOString(),
+                'block_reason' => $card->block_reason,
+            ],
+        ]);
+    }
+
+    public function disableCard(Request $request): JsonResponse
+    {
+        $request->validate([
+            'card_id' => 'required|integer|exists:user_cards,id',
+            'reason' => 'nullable|string|max:500',
+        ]);
+
+        $card = UserCard::where('id', $request->card_id)
+            ->where('user_id', Auth::id())
+            ->first();
+
+        if (! $card) {
+            return response()->json(['error' => 'Card not found'], 404);
+        }
+
+        if ($card->status !== 'active') {
+            return response()->json(['error' => 'Card is not active'], 422);
+        }
+
+        $card->disable($request->reason);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Card has been disabled',
+            'card' => [
+                'id' => $card->id,
+                'card_number' => $card->card_number,
+                'status' => $card->status,
+                'blocked_at' => $card->blocked_at?->toISOString(),
+                'block_reason' => $card->block_reason,
+            ],
+        ]);
+    }
+
+    public function activateCard(Request $request): JsonResponse
+    {
+        $request->validate([
+            'card_id' => 'required|integer|exists:user_cards,id',
+        ]);
+
+        $card = UserCard::where('id', $request->card_id)
+            ->where('user_id', Auth::id())
+            ->first();
+
+        if (! $card) {
+            return response()->json(['error' => 'Card not found'], 404);
+        }
+
+        if (! in_array($card->status, ['blocked', 'disabled'])) {
+            return response()->json(['error' => 'Card is not blocked or disabled'], 422);
+        }
+
+        $card->activate();
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Card has been reactivated',
+            'card' => [
+                'id' => $card->id,
+                'card_number' => $card->card_number,
+                'status' => $card->status,
+                'blocked_at' => null,
+                'block_reason' => null,
+            ],
         ]);
     }
 
