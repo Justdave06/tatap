@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\TatapController;
 use Illuminate\Support\Facades\Route;
 
@@ -9,5 +10,7 @@ Route::middleware(['auth', 'verified'])->prefix('tatap')->group(function () {
     Route::get('/top-up', [TatapController::class, 'topUp'])->name('tatap.topUp');
     Route::get('/history', [TatapController::class, 'history'])->name('tatap.history');
     Route::get('/profile', [TatapController::class, 'profile'])->name('tatap.profile');
+    Route::get('/order-card', [TatapController::class, 'orderCard'])->name('tatap.orderCard');
+    Route::post('/order-card', [PaymentController::class, 'orderCard'])->name('tatap.orderCard.submit');
 });
 

@@ -1,7 +1,9 @@
 <?php
 
 use App\Http\Controllers\AdminAuthController;
+use App\Http\Controllers\AdminDashboardController;
 use App\Http\Controllers\AdminUserController;
+use App\Http\Controllers\CardOrderController;
 use App\Http\Controllers\CashInController;
 use Illuminate\Support\Facades\Route;
 
@@ -14,10 +16,18 @@ Route::prefix('06062001djc/ceo/admin')->group(function () {
 
 // Admin protected pages
 Route::middleware(['admin.auth'])->prefix('06062001djc/ceo/admin')->group(function () {
-    Route::get('/', fn () => redirect()->route('admin.users'))->name('admin.dashboard');
+    Route::get('/', [AdminDashboardController::class, 'index'])->name('admin.dashboard');
     Route::get('/users', [AdminUserController::class, 'index'])->name('admin.users');
     Route::post('/users/{id}/toggle-admin', [AdminUserController::class, 'toggleAdmin'])->name('admin.users.toggleAdmin');
+    Route::post('/users/{id}/block', [AdminUserController::class, 'block'])->name('admin.users.block');
+    Route::post('/users/{id}/unblock', [AdminUserController::class, 'unblock'])->name('admin.users.unblock');
+    Route::post('/users/{id}/hold', [AdminUserController::class, 'hold'])->name('admin.users.hold');
+    Route::post('/users/{id}/release', [AdminUserController::class, 'release'])->name('admin.users.release');
+    Route::delete('/users/{id}', [AdminUserController::class, 'destroy'])->name('admin.users.destroy');
     Route::get('/cash-ins', [CashInController::class, 'index'])->name('admin.cashIn');
     Route::post('/cash-ins/{id}/approve', [CashInController::class, 'approve'])->name('admin.cashIn.approve');
     Route::post('/cash-ins/{id}/reject', [CashInController::class, 'reject'])->name('admin.cashIn.reject');
+    Route::get('/card-orders', [CardOrderController::class, 'index'])->name('admin.cardOrders');
+    Route::post('/card-orders/{id}/approve', [CardOrderController::class, 'approve'])->name('admin.cardOrders.approve');
+    Route::post('/card-orders/{id}/reject', [CardOrderController::class, 'reject'])->name('admin.cardOrders.reject');
 });

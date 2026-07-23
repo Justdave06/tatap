@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, usePage } from '@inertiajs/vue3';
+import { Head, router, usePage } from '@inertiajs/vue3';
 import { CreditCard, LogOut, Shield } from '@lucide/vue';
 import { ref, onMounted } from 'vue';
 import TatapCard from '@/components/tatap/TatapCard.vue';
@@ -35,8 +35,8 @@ function logout() {
     form.submit();
 }
 
-function printCard() {
-    window.print();
+function goToOrderCard() {
+    router.visit('/tatap/order-card');
 }
 </script>
 
@@ -71,7 +71,7 @@ function printCard() {
             <button
                 type="button"
                 class="flex w-full items-center justify-center gap-2 rounded-xl bg-[#10B981] py-3 text-sm font-semibold text-white shadow-[0_4px_16px_rgba(16,185,129,0.3)] transition-all duration-200 hover:bg-[#059669] active:scale-[0.98]"
-                @click="printCard"
+                @click="goToOrderCard"
             >
                 <CreditCard class="h-4 w-4" />
                 Order a Card

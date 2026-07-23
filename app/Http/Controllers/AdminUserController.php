@@ -30,6 +30,8 @@ class AdminUserController extends Controller
             'tatap_id' => $u->wallet?->tatap_id,
             'balance' => (float) ($u->wallet?->balance ?? 0),
             'is_admin' => (bool) $u->is_admin,
+            'account_status' => $u->account_status ?? 'active',
+            'is_blocked' => (bool) ($u->is_blocked ?? false),
             'created_at' => $u->created_at->toISOString(),
         ]);
 
@@ -49,6 +51,68 @@ class AdminUserController extends Controller
             'message' => $user->is_admin
                 ? "{$user->name} is now an admin"
                 : "Admin rights removed from {$user->name}",
+        ]);
+    }
+
+    public function block(int $id): RedirectResponse
+    {
+        $user = User::findOrFail($id);
+        $user->is_blocked = true;
+        $user->account_status = 'blocked';
+        $user->save();
+
+        return redirect()->back()->with('toast', [
+            'type' => 'success',
+            'message' => "{$user->name} has been blocked",
+        ]);
+    }
+
+    public function unblock(int $id): RedirectResponse
+    {
+        $user = User::findOrFail($id);
+        $user->is_blocked = false;
+        $user->account_status = 'active';
+        $user->save();
+
+        return redirect()->back()->with('toast', [
+            'type' => 'success',
+            'message' => "{$user->name} has been unblocked",
+        ]);
+    }
+
+    public function hold(int $id): RedirectResponse
+    {
+        $user = User::findOrFail($id);
+        $user->account_status = 'on_hold';
+        $user->save();
+
+        return redirect()->back()->with('toast', [
+            'type' => 'success',
+            'message' => "{$user->name} has been put on hold",
+        ]);
+    }
+
+    public function release(int $id): RedirectResponse
+    {
+        $user = User::findOrFail($id);
+        $user->account_status = 'active';
+        $user->save();
+
+        return redirect()->back()->with('toast', [
+            'type' => 'success',
+            'message' => "{$user->name} has been released from hold",
+        ]);
+    }
+
+    public function destroy(int $id): RedirectResponse
+    {
+        $user = User::findOrFail($id);
+        $name = $user->name;
+        $user->delete();
+
+        return redirect()->back()->with('toast', [
+            'type' => 'success',
+            'message' => "{$name} has been deleted",
         ]);
     }
 }

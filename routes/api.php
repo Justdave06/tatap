@@ -10,6 +10,7 @@ Route::prefix('tatap')->group(function () {
     Route::post('/top-up', [PaymentController::class, 'topUp']);
     Route::post('/cash-out', [PaymentController::class, 'cashOut']);
     Route::get('/transactions/{tatapId}', [PaymentController::class, 'transactions']);
+
 });
 
 

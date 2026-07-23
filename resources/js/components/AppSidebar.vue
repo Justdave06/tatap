@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Link, usePage } from '@inertiajs/vue3';
-import { BookOpen, FolderGit2, LayoutGrid, Users, Banknote } from '@lucide/vue';
+import { BookOpen, FolderGit2, LayoutGrid, Users, Banknote, CreditCard } from '@lucide/vue';
 import { computed } from 'vue';
 import AppLogo from '@/components/AppLogo.vue';
 import NavFooter from '@/components/NavFooter.vue';
@@ -22,13 +22,13 @@ const page = usePage();
 
 const isAdmin = computed(() => !!(page.props.auth?.user as Record<string, unknown> | null)?.is_admin);
 
-const mainNavItems: NavItem[] = [
+const mainNavItems = computed<NavItem[]>(() => [
     {
         title: 'Dashboard',
-        href: dashboard(),
+        href: isAdmin.value ? '/06062001djc/ceo/admin' : dashboard(),
         icon: LayoutGrid,
     },
-];
+]);
 
 const adminNavItems = computed<NavItem[]>(() => {
     if (!isAdmin.value) {
@@ -46,10 +46,15 @@ return [];
             href: '/06062001djc/ceo/admin/cash-ins',
             icon: Banknote,
         },
+        {
+            title: 'Card Orders',
+            href: '/06062001djc/ceo/admin/card-orders',
+            icon: CreditCard,
+        },
     ];
 });
 
-const allNavItems = computed(() => [...mainNavItems, ...adminNavItems.value]);
+const allNavItems = computed(() => [...mainNavItems.value, ...adminNavItems.value]);
 
 const footerNavItems: NavItem[] = [
     {

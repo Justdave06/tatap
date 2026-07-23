@@ -45,6 +45,8 @@ class TatapController extends Controller
         return Inertia::render('tatap/'.$page, array_merge([
             'user' => $this->currentWalletData(),
             'gcash_qr_url' => asset(config('tatap.gcash_qr_path')),
+            'gotyme_qr_url' => asset('images/GoTyme.jpg'),
+            'maya_qr_url' => asset('images/Maya.jpg'),
         ], $extra));
     }
 
@@ -71,6 +73,11 @@ class TatapController extends Controller
     public function profile(): Response
     {
         return $this->renderPage('Profile');
+    }
+
+    public function orderCard(): Response
+    {
+        return $this->renderPage('OrderCard');
     }
 
     public function adminCashIn(): Response

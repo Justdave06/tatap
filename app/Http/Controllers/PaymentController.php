@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Actions\VerifyPin;
+use App\Models\CardOrder;
 use App\Models\CashInRequest;
 use App\Models\TatapTransaction;
 use App\Models\Wallet;
@@ -213,6 +214,70 @@ class PaymentController extends Controller
             });
 
         return response()->json($transactions);
+    }
+
+    public function orderCard(Request $request): JsonResponse
+    {
+        $request->validate([
+            'full_name' => 'required|string|max:255',
+            'shipping_address' => 'required|string|max:1000',
+            'phone' => 'required|string|max:20',
+            'payment_method' => 'required|string|in:gcash,gotyme,maya,tatap_wallet',
+            'receipt' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:5120',
+        ]);
+
+        $user = $request->user();
+
+        if (! $user) {
+            return response()->json(['error' => 'Unauthenticated'], 401);
+        }
+
+        $paymentMethod = $request->payment_method;
+        $wallet = null;
+
+        if ($paymentMethod === 'tatap_wallet') {
+            $wallet = $user->wallet;
+
+            if (! $wallet) {
+                return response()->json(['error' => 'Wallet not found'], 404);
+            }
+
+            if ((float) $wallet->balance < 350) {
+                return response()->json(['error' => 'Insufficient balance'], 422);
+            }
+
+            $wallet->decrement('balance', 350);
+        }
+
+        $receiptPath = null;
+        if ($request->hasFile('receipt')) {
+            $receiptPath = $request->file('receipt')->store('card_receipts', 'public');
+        }
+
+        $status = $paymentMethod === 'tatap_wallet' ? 'approved' : 'pending';
+
+        $order = CardOrder::create([
+            'user_id' => $user->id,
+            'full_name' => $request->full_name,
+            'shipping_address' => $request->shipping_address,
+            'phone' => $request->phone,
+            'payment_method' => $paymentMethod,
+            'receipt_path' => $receiptPath,
+            'amount' => 350,
+            'status' => $status,
+            'approved_at' => $status === 'approved' ? now() : null,
+        ]);
+
+        $message = $paymentMethod === 'tatap_wallet'
+            ? 'Card ordered successfully! ₱350 deducted from your wallet.'
+            : 'Card order submitted for approval';
+
+        return response()->json([
+            'success' => true,
+            'id' => $order->id,
+            'balance' => $wallet?->fresh()->balance,
+            'message' => $message,
+        ]);
     }
 
     public function cashOut(Request $request): JsonResponse
