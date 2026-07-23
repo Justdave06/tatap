@@ -73,7 +73,34 @@ class TatapController extends Controller
 
     public function profile(): Response
     {
-        return $this->renderPage('Profile');
+        $user = Auth::user();
+        $latestOrder = CardOrder::where('user_id', $user->id)->latest()->first();
+
+        $hasPendingOrder = false;
+        $canOrder = true;
+        $cooldownDaysLeft = 0;
+
+        if ($latestOrder) {
+            if (in_array($latestOrder->status, ['pending', 'confirmed', 'approved', 'packing', 'ready'])) {
+                $hasPendingOrder = true;
+                $canOrder = false;
+            } elseif (in_array($latestOrder->status, ['delivered', 'rejected', 'cancelled'])) {
+                $daysSince = $latestOrder->created_at->diffInDays(now());
+                if ($daysSince < 7) {
+                    $canOrder = false;
+                    $cooldownDaysLeft = 7 - $daysSince;
+                }
+            }
+        }
+
+        return $this->renderPage('Profile', [
+            'orderStatus' => [
+                'hasPendingOrder' => $hasPendingOrder,
+                'canOrder' => $canOrder,
+                'cooldownDaysLeft' => $cooldownDaysLeft,
+                'latestStatus' => $latestOrder?->status,
+            ],
+        ]);
     }
 
     public function orderCard(): Response

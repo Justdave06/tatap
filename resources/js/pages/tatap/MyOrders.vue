@@ -33,10 +33,12 @@ interface TimelineStep {
 
 const STATUS_ORDER: Record<string, number> = {
     pending: 0,
+    confirmed: 1,
     approved: 1,
     packing: 2,
     ready: 3,
     delivered: 4,
+    cancelled: -1,
     rejected: -1,
 };
 
@@ -79,7 +81,7 @@ function formatDate(iso: string): string {
                     <p class="text-xs font-medium text-gray-400">#TATAP-{{ order.id }}</p>
                     <span class="rounded-full px-2.5 py-0.5 text-[10px] font-semibold capitalize"
                         :class="order.status === 'rejected' ? 'bg-red-50 text-red-600' : order.status === 'delivered' ? 'bg-gray-100 text-gray-500' : order.status === 'packing' ? 'bg-blue-50 text-blue-600' : order.status === 'ready' ? 'bg-amber-50 text-amber-600' : 'bg-emerald-50 text-emerald-600'">
-                        {{ order.status === 'rejected' ? 'Rejected' : order.status === 'delivered' ? 'Delivered' : order.status === 'packing' ? 'Packing' : order.status === 'ready' ? 'Ready' : order.status === 'approved' ? 'Approved' : 'Pending' }}
+                        {{ order.status === 'rejected' ? 'Rejected' : order.status === 'cancelled' ? 'Cancelled' : order.status === 'delivered' ? 'Delivered' : order.status === 'packing' ? 'Packing' : order.status === 'ready' ? 'Ready' : order.status === 'confirmed' ? 'Confirmed' : order.status === 'approved' ? 'Approved' : 'Pending' }}
                     </span>
                 </div>
 

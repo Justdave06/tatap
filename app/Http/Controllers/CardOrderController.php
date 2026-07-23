@@ -18,13 +18,13 @@ class CardOrderController extends Controller
             ->get()
             ->map(fn ($o) => $this->formatOrder($o));
 
-        $active = CardOrder::whereIn('status', ['approved', 'packing', 'ready'])
+        $active = CardOrder::whereIn('status', ['confirmed', 'approved', 'packing', 'ready'])
             ->with('user')
             ->latest()
             ->get()
             ->map(fn ($o) => $this->formatOrder($o));
 
-        $history = CardOrder::whereIn('status', ['rejected', 'delivered'])
+        $history = CardOrder::whereIn('status', ['delivered', 'rejected', 'cancelled'])
             ->with('user')
             ->latest()
             ->limit(20)
@@ -49,13 +49,13 @@ class CardOrderController extends Controller
             ]);
         }
 
-        $order->status = 'approved';
+        $order->status = 'confirmed';
         $order->approved_at = now();
         $order->save();
 
         return redirect()->back()->with('toast', [
             'type' => 'success',
-            'message' => 'Card order approved',
+            'message' => 'Card order confirmed',
         ]);
     }
 
@@ -87,12 +87,12 @@ class CardOrderController extends Controller
     public function updateStatus(Request $request, int $id): RedirectResponse
     {
         $request->validate([
-            'status' => 'required|string|in:packing,ready,delivered',
+            'status' => 'required|string|in:confirmed,packing,ready,delivered,cancelled',
         ]);
 
         $order = CardOrder::findOrFail($id);
 
-        if (! in_array($order->status, ['approved', 'packing', 'ready'])) {
+        if (! in_array($order->status, ['confirmed', 'approved', 'packing', 'ready'])) {
             return redirect()->back()->with('toast', [
                 'type' => 'error',
                 'message' => 'Order cannot be updated from current status',
@@ -100,11 +100,23 @@ class CardOrderController extends Controller
         }
 
         $order->status = $request->status;
+        if ($request->status === 'cancelled') {
+            $order->rejection_reason = $request->input('reason', 'Cancelled by admin');
+        }
         $order->save();
+
+        $label = match ($request->status) {
+            'confirmed' => 'Order Confirmed',
+            'packing' => 'Packing',
+            'ready' => 'Ready for Delivery',
+            'delivered' => 'Delivered',
+            'cancelled' => 'Cancelled',
+            default => ucfirst($request->status),
+        };
 
         return redirect()->back()->with('toast', [
             'type' => 'success',
-            'message' => 'Card order status updated to '.ucfirst($request->status),
+            'message' => "Card order {$label}",
         ]);
     }
 

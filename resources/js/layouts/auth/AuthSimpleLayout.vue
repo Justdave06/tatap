@@ -27,11 +27,6 @@ defineProps<{
 
         <div class="tatap-phone">
             <div class="tatap-screen">
-                <div class="tatap-brand">
-                    <p class="tatap-wordmark">tatap</p>
-                    <p class="tatap-tagline">Cashless micro-payments</p>
-                </div>
-
                 <div>
                     <div
                         v-if="title || description"

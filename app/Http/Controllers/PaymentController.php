@@ -252,7 +252,7 @@ class PaymentController extends Controller
         }
 
         $hasPending = CardOrder::where('user_id', $user->id)
-            ->whereIn('status', ['pending', 'approved', 'packing', 'ready'])
+            ->whereIn('status', ['pending', 'confirmed', 'approved', 'packing', 'ready'])
             ->exists();
 
         if ($hasPending) {

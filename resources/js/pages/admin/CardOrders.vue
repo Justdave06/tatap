@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head, router } from '@inertiajs/vue3';
-import { CheckCircle, XCircle, Eye, Search, CreditCard, MapPin, Phone, Package, Truck, ShoppingBag } from '@lucide/vue';
+import { CheckCircle, XCircle, Eye, Search, CreditCard, MapPin, Phone, Package, Truck, ShoppingBag, Ban } from '@lucide/vue';
 import { ref, computed } from 'vue';
 
 interface CardOrderRow {
@@ -30,6 +30,9 @@ const rejectTargetId = ref<number | null>(null);
 const rejectReason = ref('');
 const showZoomModal = ref(false);
 const zoomImageUrl = ref('');
+const showCancelModal = ref(false);
+const cancelTargetId = ref<number | null>(null);
+const cancelReason = ref('');
 
 const safePending = computed(() => Array.isArray(props.pending) ? props.pending : []);
 const safeActive = computed(() => Array.isArray(props.active) ? props.active : []);
@@ -42,11 +45,15 @@ const filteredPending = computed(() => {
     return list.filter(r => r.user_name.toLowerCase().includes(q) || r.user_email.toLowerCase().includes(q));
 });
 
-const statusOptions = ['packing', 'ready', 'delivered'];
-
-const nextStatus = (current: string): string => {
-    const map: Record<string, string> = { approved: 'packing', packing: 'ready', ready: 'delivered' };
-    return map[current] || 'delivered';
+const statusLabels: Record<string, string> = {
+    confirmed: 'Order Confirmed',
+    approved: 'Approved',
+    packing: 'Packing',
+    ready: 'Ready for Delivery',
+    delivered: 'Delivered',
+    cancelled: 'Cancelled',
+    rejected: 'Rejected',
+    pending: 'Pending',
 };
 
 function handleApprove(id: number) {
@@ -55,8 +62,24 @@ function handleApprove(id: number) {
 }
 
 function handleUpdateStatus(id: number, status: string) {
+    if (status === 'cancelled') {
+        cancelTargetId.value = id;
+        cancelReason.value = '';
+        showCancelModal.value = true;
+        return;
+    }
     processingId.value = id;
     router.post(`/06062001djc/ceo/admin/card-orders/${id}/status`, { status }, { preserveScroll: true, onFinish: () => { processingId.value = null; } });
+}
+
+function confirmCancel() {
+    if (cancelTargetId.value === null) return;
+    processingId.value = cancelTargetId.value;
+    showCancelModal.value = false;
+    router.post(`/06062001djc/ceo/admin/card-orders/${cancelTargetId.value}/status`, {
+        status: 'cancelled',
+        reason: cancelReason.value || 'Cancelled by admin',
+    }, { preserveScroll: true, onFinish: () => { processingId.value = null; } });
 }
 
 function openRejectModal(id: number) {
@@ -91,22 +114,26 @@ function formatDate(dateStr: string): string {
 
 function statusBadgeClass(status: string): string {
     const map: Record<string, string> = {
+        confirmed: 'bg-emerald-50 text-emerald-600',
         approved: 'bg-emerald-50 text-emerald-600',
         packing: 'bg-blue-50 text-blue-600',
         ready: 'bg-amber-50 text-amber-600',
         delivered: 'bg-gray-100 text-gray-500',
         rejected: 'bg-red-50 text-red-600',
+        cancelled: 'bg-red-50 text-red-600',
     };
     return map[status] || 'bg-gray-50 text-gray-500';
 }
 
 function statusIcon(status: string) {
     const map: Record<string, any> = {
+        confirmed: CheckCircle,
         approved: CheckCircle,
         packing: Package,
         ready: ShoppingBag,
         delivered: Truck,
         rejected: XCircle,
+        cancelled: Ban,
     };
     return map[status] || CheckCircle;
 }
@@ -163,7 +190,7 @@ function statusIcon(status: string) {
                             <button type="button" class="inline-flex items-center gap-1 rounded-lg bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-600 transition-colors hover:bg-emerald-100 disabled:opacity-50" :disabled="processingId === item.id" @click="handleApprove(item.id)">
                                 <div v-if="processingId === item.id" class="h-3 w-3 animate-spin rounded-full border-2 border-emerald-600 border-t-transparent" />
                                 <CheckCircle v-else class="h-3.5 w-3.5" />
-                                {{ processingId === item.id ? '...' : 'Approve' }}
+                                {{ processingId === item.id ? '...' : 'Confirm' }}
                             </button>
                             <button type="button" class="inline-flex items-center gap-1 rounded-lg border border-red-200 px-3 py-1.5 text-xs font-medium text-red-600 transition-colors hover:bg-red-50 disabled:opacity-50" :disabled="processingId === item.id" @click="openRejectModal(item.id)">
                                 <XCircle class="h-3.5 w-3.5" /> Reject
@@ -200,17 +227,18 @@ function statusIcon(status: string) {
                         </div>
                         <div class="flex shrink-0 items-center gap-2">
                             <div class="flex items-center gap-1 rounded-lg border border-gray-200 px-2 py-1">
-                                <component :is="statusIcon(item.status)" class="h-3.5 w-3.5" :class="item.status === 'approved' ? 'text-emerald-500' : item.status === 'packing' ? 'text-blue-500' : item.status === 'ready' ? 'text-amber-500' : 'text-gray-400'" />
+                                <component :is="statusIcon(item.status)" class="h-3.5 w-3.5" :class="item.status === 'confirmed' || item.status === 'approved' ? 'text-emerald-500' : item.status === 'packing' ? 'text-blue-500' : item.status === 'ready' ? 'text-amber-500' : 'text-gray-400'" />
                                 <select
                                     class="text-xs font-medium bg-transparent border-none outline-none cursor-pointer py-1"
                                     :value="item.status"
                                     :disabled="processingId === item.id"
                                     @change="handleUpdateStatus(item.id, ($event.target as HTMLSelectElement).value)"
                                 >
-                                    <option value="approved">Approved</option>
+                                    <option value="confirmed">Order Confirmed</option>
                                     <option value="packing">Packing</option>
-                                    <option value="ready">Ready</option>
+                                    <option value="ready">Ready for Delivery</option>
                                     <option value="delivered">Delivered</option>
+                                    <option value="cancelled">Cancel</option>
                                 </select>
                             </div>
                         </div>
@@ -247,7 +275,7 @@ function statusIcon(status: string) {
                             <td class="px-4 py-2.5 text-center">
                                 <span class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium" :class="statusBadgeClass(item.status)">
                                     <component :is="statusIcon(item.status)" class="h-3 w-3" />
-                                    {{ item.status.charAt(0).toUpperCase() + item.status.slice(1) }}
+                                    {{ statusLabels[item.status] || item.status.charAt(0).toUpperCase() + item.status.slice(1) }}
                                 </span>
                             </td>
                         </tr>
@@ -280,6 +308,22 @@ function statusIcon(status: string) {
                     <div class="mt-5 flex gap-3">
                         <button type="button" class="flex-1 rounded-lg border border-gray-200 py-2.5 text-sm font-medium text-gray-600 transition-colors hover:bg-gray-50" @click="showRejectModal = false">Cancel</button>
                         <button type="button" class="flex-1 rounded-lg bg-red-500 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-red-600" @click="confirmReject">Confirm Reject</button>
+                    </div>
+                </div>
+            </div>
+        </Transition>
+    </Teleport>
+
+    <Teleport to="body">
+        <Transition enter-active-class="transition-all duration-200" enter-from-class="opacity-0" enter-to-class="opacity-100" leave-active-class="transition-all duration-200" leave-from-class="opacity-100" leave-to-class="opacity-0">
+            <div v-if="showCancelModal" class="fixed inset-0 z-[200] flex items-center justify-center bg-black/40 p-4" @click.self="showCancelModal = false">
+                <div class="w-full max-w-md rounded-xl bg-white p-6 shadow-2xl">
+                    <h3 class="text-lg font-bold text-gray-900">Cancel Card Order</h3>
+                    <p class="mt-1 text-sm text-gray-500">Provide a reason for cancellation.</p>
+                    <textarea v-model="cancelReason" rows="3" placeholder="Reason for cancellation" class="mt-4 w-full rounded-lg border border-gray-200 p-3 text-sm outline-none focus:border-red-400 focus:ring-1 focus:ring-red-400" />
+                    <div class="mt-5 flex gap-3">
+                        <button type="button" class="flex-1 rounded-lg border border-gray-200 py-2.5 text-sm font-medium text-gray-600 transition-colors hover:bg-gray-50" @click="showCancelModal = false">Keep Order</button>
+                        <button type="button" class="flex-1 rounded-lg bg-red-500 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-red-600" @click="confirmCancel">Cancel Order</button>
                     </div>
                 </div>
             </div>

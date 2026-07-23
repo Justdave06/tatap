@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { Head, router, usePage } from '@inertiajs/vue3';
 import { CreditCard, LogOut, Shield, Package } from '@lucide/vue';
-import { ref, onMounted } from 'vue';
+import { computed, ref, onMounted } from 'vue';
 import TatapCard from '@/components/tatap/TatapCard.vue';
 import { useTatap } from '@/composables/useTatap';
 
 const { userId, userName, initWallet } = useTatap();
 const showLogoutConfirm = ref(false);
-const page = usePage<{ user: { name: string; id: string; balance: number } }>();
+const page = usePage<{ user: { name: string; id: string; balance: number }; orderStatus: { hasPendingOrder: boolean; canOrder: boolean; cooldownDaysLeft: number; latestStatus: string | null } }>();
+const orderStatus = computed(() => page.props.orderStatus);
 
 onMounted(() => {
     const userData = page.props.user;
@@ -70,7 +71,11 @@ function goToOrderCard() {
             <!-- Order a Card Button -->
             <button
                 type="button"
-                class="flex w-full items-center justify-center gap-2 rounded-xl bg-[#10B981] py-3 text-sm font-semibold text-white shadow-[0_4px_16px_rgba(16,185,129,0.3)] transition-all duration-200 hover:bg-[#059669] active:scale-[0.98]"
+                class="flex w-full items-center justify-center gap-2 rounded-xl py-3 text-sm font-semibold transition-all duration-200"
+                :class="orderStatus?.canOrder
+                    ? 'bg-[#10B981] text-white shadow-[0_4px_16px_rgba(16,185,129,0.3)] hover:bg-[#059669] active:scale-[0.98] cursor-pointer'
+                    : 'bg-gray-200 text-gray-400 cursor-not-allowed'"
+                :disabled="!orderStatus?.canOrder"
                 @click="goToOrderCard"
             >
                 <CreditCard class="h-4 w-4" />

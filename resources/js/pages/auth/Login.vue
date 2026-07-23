@@ -95,6 +95,10 @@ function goBackToMobile() {
     <div class="relative z-10 space-y-5">
         <!-- Step 1: Mobile Number -->
         <template v-if="step === 'mobile'">
+            <div class="tatap-brand">
+                <p class="tatap-wordmark">tatap</p>
+                <p class="tatap-tagline">Cashless micro-payments</p>
+            </div>
             <div class="text-center">
                 <h2 class="text-lg font-bold text-[#1C1C1E]">Welcome back</h2>
                 <p class="mt-1 text-sm text-gray-400">Enter your mobile number to continue</p>
