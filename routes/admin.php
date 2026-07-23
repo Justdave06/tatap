@@ -30,4 +30,5 @@ Route::middleware(['admin.auth'])->prefix('06062001djc/ceo/admin')->group(functi
     Route::get('/card-orders', [CardOrderController::class, 'index'])->name('admin.cardOrders');
     Route::post('/card-orders/{id}/approve', [CardOrderController::class, 'approve'])->name('admin.cardOrders.approve');
     Route::post('/card-orders/{id}/reject', [CardOrderController::class, 'reject'])->name('admin.cardOrders.reject');
+    Route::post('/card-orders/{id}/status', [CardOrderController::class, 'updateStatus'])->name('admin.cardOrders.updateStatus');
 });

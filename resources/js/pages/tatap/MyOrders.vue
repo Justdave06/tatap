@@ -31,36 +31,29 @@ interface TimelineStep {
     active: boolean;
 }
 
-const STATUS_FLOW: { status: string; steps: Omit<TimelineStep, 'done' | 'active'>[] }[] = [
-    {
-        status: 'pending',
-        steps: [
-            { key: 'placed', label: 'Order Placed', icon: Package },
-            { key: 'payment', label: 'Payment Confirmed', icon: Clock },
-            { key: 'packing', label: 'Packing', icon: Package },
-            { key: 'ready', label: 'Ready for Delivery', icon: Truck },
-            { key: 'delivered', label: 'Delivered', icon: CheckCircle },
-        ],
-    },
-    {
-        status: 'approved',
-        steps: [
-            { key: 'placed', label: 'Order Placed', icon: Package },
-            { key: 'payment', label: 'Payment Confirmed', icon: CheckCircle },
-            { key: 'packing', label: 'Packing', icon: Clock },
-            { key: 'ready', label: 'Ready for Delivery', icon: Truck },
-            { key: 'delivered', label: 'Delivered', icon: CheckCircle },
-        ],
-    },
+const STATUS_ORDER: Record<string, number> = {
+    pending: 0,
+    approved: 1,
+    packing: 2,
+    ready: 3,
+    delivered: 4,
+    rejected: -1,
+};
+
+const TIMELINE_STEPS: Omit<TimelineStep, 'done' | 'active'>[] = [
+    { key: 'placed', label: 'Order Placed', icon: Package },
+    { key: 'payment', label: 'Payment Confirmed', icon: Clock },
+    { key: 'packing', label: 'Packing', icon: Package },
+    { key: 'ready', label: 'Ready for Delivery', icon: Truck },
+    { key: 'delivered', label: 'Delivered', icon: CheckCircle },
 ];
 
 function getTimeline(orderStatus: string): TimelineStep[] {
-    const flow = STATUS_FLOW.find(f => f.status === orderStatus) || STATUS_FLOW[0];
-    const doneCount = orderStatus === 'pending' ? 1 : orderStatus === 'approved' ? 2 : 1;
-    return flow.steps.map((s, i) => ({
+    const doneCount = Math.max(0, (STATUS_ORDER[orderStatus] ?? 0));
+    return TIMELINE_STEPS.map((s, i) => ({
         ...s,
-        done: i < doneCount,
-        active: i === doneCount - 1,
+        done: orderStatus === 'rejected' ? false : i < doneCount,
+        active: orderStatus === 'rejected' ? false : i === doneCount - 1,
     }));
 }
 
@@ -85,8 +78,8 @@ function formatDate(iso: string): string {
                 <div class="flex items-center justify-between border-b border-gray-50 px-4 py-3">
                     <p class="text-xs font-medium text-gray-400">#TATAP-{{ order.id }}</p>
                     <span class="rounded-full px-2.5 py-0.5 text-[10px] font-semibold capitalize"
-                        :class="order.status === 'approved' ? 'bg-emerald-50 text-emerald-600' : order.status === 'rejected' ? 'bg-red-50 text-red-600' : 'bg-amber-50 text-amber-600'">
-                        {{ order.status === 'rejected' ? 'Rejected' : order.status === 'approved' ? 'On the way' : 'Processing' }}
+                        :class="order.status === 'rejected' ? 'bg-red-50 text-red-600' : order.status === 'delivered' ? 'bg-gray-100 text-gray-500' : order.status === 'packing' ? 'bg-blue-50 text-blue-600' : order.status === 'ready' ? 'bg-amber-50 text-amber-600' : 'bg-emerald-50 text-emerald-600'">
+                        {{ order.status === 'rejected' ? 'Rejected' : order.status === 'delivered' ? 'Delivered' : order.status === 'packing' ? 'Packing' : order.status === 'ready' ? 'Ready' : order.status === 'approved' ? 'Approved' : 'Pending' }}
                     </span>
                 </div>
 

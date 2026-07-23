@@ -2,7 +2,7 @@
 import { Head, router, usePage } from '@inertiajs/vue3';
 import {
     ArrowLeft, CreditCard, ImagePlus, Loader2, Phone, MapPin, User, CheckCircle, X,
-    Smartphone, Landmark, Wallet,
+    Smartphone, Landmark, Wallet, Store, Truck,
 } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import { toast } from 'vue-sonner';
@@ -20,9 +20,12 @@ const userData = page.props.user;
 
 if (userData?.id) initWallet(userData);
 
-type Step = 'details' | 'method' | 'payment' | 'done';
-const step = ref<Step>('details');
+type Step = 'delivery' | 'details' | 'method' | 'payment' | 'done';
+const step = ref<Step>('delivery');
 const submitting = ref(false);
+
+type DeliveryMethod = 'ship' | 'pickup';
+const deliveryMethod = ref<DeliveryMethod | null>(null);
 
 const fullName = ref(userData?.name || '');
 const shippingAddress = ref('');
@@ -121,21 +124,62 @@ async function handleSubmitOrder() {
     submitting.value = false;
 }
 
+async function submitPickupOrder() {
+    if (submitting.value) return;
+    submitting.value = true;
+
+    const formData = new FormData();
+    formData.append('full_name', fullName.value);
+    formData.append('shipping_address', 'Pickup at store');
+    formData.append('phone', phone.value);
+    formData.append('payment_method', 'pickup_store');
+
+    try {
+        const res = await fetch('/tatap/order-card', {
+            method: 'POST',
+            headers: {
+                'Accept': 'application/json',
+                'X-CSRF-TOKEN': csrfToken.value,
+            },
+            body: formData,
+        });
+        const data = await res.json();
+        if (!res.ok) {
+            toast.error(data.error || 'Order failed');
+            submitting.value = false;
+            return;
+        }
+        toast.success(data.message, { duration: 4000 });
+        step.value = 'done';
+    } catch {
+        toast.error('Network error. Please try again.');
+    }
+    submitting.value = false;
+}
+
 function goBack() {
-    if (step.value === 'method') { step.value = 'details'; return; }
+    if (step.value === 'delivery') {
+        router.visit(basePath, { preserveState: true });
+        return;
+    }
+    if (step.value === 'details') {
+        step.value = 'delivery';
+        return;
+    }
+    if (step.value === 'method') {
+        deliveryMethod.value === 'pickup' ? (step.value = 'delivery') : (step.value = 'details');
+        return;
+    }
     if (step.value === 'payment') {
         selectedMethod.value = null;
         clearReceipt();
         step.value = 'method';
         return;
     }
-    if (step.value === 'details') {
-        router.visit(basePath, { preserveState: true });
-        return;
-    }
     if (step.value === 'done') {
         selectedMethod.value = null;
-        step.value = 'details';
+        deliveryMethod.value = null;
+        step.value = 'delivery';
         return;
     }
 }
@@ -153,7 +197,44 @@ function goBack() {
             <ArrowLeft class="h-4 w-4" /> Back
         </button>
 
-        <!-- Step 1: Personal Details -->
+        <!-- Step 1: Delivery Method -->
+        <div v-if="step === 'delivery'" class="space-y-4">
+            <div class="text-center">
+                <h2 class="text-lg font-bold text-[#1C1C1E]">How do you want your card?</h2>
+                <p class="mt-1 text-sm text-gray-400">Choose how to receive your Tatap Card</p>
+            </div>
+
+            <div class="space-y-3">
+                <button
+                    type="button"
+                    class="flex w-full items-center gap-4 rounded-2xl border-2 border-gray-100 bg-white p-5 text-left transition-all hover:border-[#10B981]/30 active:scale-[0.99]"
+                    @click="deliveryMethod = 'ship'; step = 'details'"
+                >
+                    <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#10B981]/10">
+                        <Truck class="h-6 w-6 text-[#10B981]" />
+                    </div>
+                    <div>
+                        <p class="font-semibold text-[#1C1C1E]">Send me a card</p>
+                        <p class="text-xs text-gray-400">Deliver to my shipping address</p>
+                    </div>
+                </button>
+                <button
+                    type="button"
+                    class="flex w-full items-center gap-4 rounded-2xl border-2 border-gray-100 bg-white p-5 text-left transition-all hover:border-[#10B981]/30 active:scale-[0.99]"
+                    @click="deliveryMethod = 'pickup'; step = 'method'"
+                >
+                    <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#10B981]/10">
+                        <Store class="h-6 w-6 text-[#10B981]" />
+                    </div>
+                    <div>
+                        <p class="font-semibold text-[#1C1C1E]">Buy in-store</p>
+                        <p class="text-xs text-gray-400">Pick up at a Tatap partner store</p>
+                    </div>
+                </button>
+            </div>
+        </div>
+
+        <!-- Step 2: Personal Details -->
         <div v-if="step === 'details'" class="space-y-4">
             <div class="text-center">
                 <h2 class="text-lg font-bold text-[#1C1C1E]">Shipping Details</h2>
@@ -189,30 +270,52 @@ function goBack() {
             </button>
         </div>
 
-        <!-- Step 2: Payment Method -->
+        <!-- Step 3: Payment Method -->
         <div v-else-if="step === 'method'" class="space-y-4">
             <div class="text-center">
-                <h2 class="text-lg font-bold text-[#1C1C1E]">Payment Method</h2>
-                <p class="mt-1 text-sm text-gray-400">Choose how to pay for your card</p>
+                <h2 class="text-lg font-bold text-[#1C1C1E]">{{ deliveryMethod === 'pickup' ? 'Pay at Store' : 'Payment Method' }}</h2>
+                <p class="mt-1 text-sm text-gray-400">{{ deliveryMethod === 'pickup' ? 'Pay when you pick up your card at the store' : 'Choose how to pay for your card' }}</p>
             </div>
 
-            <div class="space-y-3">
-                <button
-                    v-for="opt in paymentOptions"
-                    :key="opt.key"
-                    type="button"
-                    class="flex w-full items-center gap-4 rounded-2xl border-2 border-gray-100 bg-white p-5 text-left transition-all hover:border-[#10B981]/30 active:scale-[0.99]"
-                    @click="selectMethod(opt.key)"
-                >
-                    <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#10B981]/10">
-                        <component :is="opt.icon" class="h-6 w-6 text-[#10B981]" />
+            <template v-if="deliveryMethod === 'pickup'">
+                <div class="rounded-2xl border border-gray-100 bg-white p-5 space-y-3">
+                    <div class="flex justify-between text-sm">
+                        <span class="text-gray-400">Card fee</span>
+                        <span class="font-bold text-[#1C1C1E]">{{ formatCurrency(CARD_PRICE) }}</span>
                     </div>
-                    <div>
-                        <p class="font-semibold text-[#1C1C1E]">{{ opt.label }}</p>
-                        <p class="text-xs text-gray-400">{{ opt.description }}</p>
+                    <div class="rounded-xl bg-blue-50 p-3">
+                        <p class="text-xs text-blue-700 text-center leading-relaxed">
+                            Pay <strong>{{ formatCurrency(CARD_PRICE) }}</strong> when you pick up at the store.
+                            No online payment needed.
+                        </p>
                     </div>
+                </div>
+                <button type="button" class="tatap-button" :disabled="submitting" @click="submitPickupOrder">
+                    <span v-if="submitting" class="inline-flex items-center gap-2">
+                        <Loader2 class="h-4 w-4 animate-spin" /> Submitting...
+                    </span>
+                    <span v-else>Submit Order</span>
                 </button>
-            </div>
+            </template>
+            <template v-else>
+                <div class="space-y-3">
+                    <button
+                        v-for="opt in paymentOptions"
+                        :key="opt.key"
+                        type="button"
+                        class="flex w-full items-center gap-4 rounded-2xl border-2 border-gray-100 bg-white p-5 text-left transition-all hover:border-[#10B981]/30 active:scale-[0.99]"
+                        @click="selectMethod(opt.key)"
+                    >
+                        <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#10B981]/10">
+                            <component :is="opt.icon" class="h-6 w-6 text-[#10B981]" />
+                        </div>
+                        <div>
+                            <p class="font-semibold text-[#1C1C1E]">{{ opt.label }}</p>
+                            <p class="text-xs text-gray-400">{{ opt.description }}</p>
+                        </div>
+                    </button>
+                </div>
+            </template>
         </div>
 
         <!-- Step 3: Payment -->

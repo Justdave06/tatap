@@ -241,7 +241,7 @@ class PaymentController extends Controller
             'full_name' => 'required|string|max:255',
             'shipping_address' => 'required|string|max:1000',
             'phone' => 'required|string|max:20',
-            'payment_method' => 'required|string|in:gcash,gotyme,maya,tatap_wallet',
+            'payment_method' => 'required|string|in:gcash,gotyme,maya,tatap_wallet,pickup_store',
             'receipt' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:5120',
         ]);
 
@@ -249,6 +249,24 @@ class PaymentController extends Controller
 
         if (! $user) {
             return response()->json(['error' => 'Unauthenticated'], 401);
+        }
+
+        $hasPending = CardOrder::where('user_id', $user->id)
+            ->whereIn('status', ['pending', 'approved', 'packing', 'ready'])
+            ->exists();
+
+        if ($hasPending) {
+            return response()->json(['error' => 'You already have a pending card order. Please wait for it to be completed before ordering again.'], 422);
+        }
+
+        $lastOrder = CardOrder::where('user_id', $user->id)
+            ->whereIn('status', ['delivered', 'rejected'])
+            ->latest()
+            ->first();
+
+        if ($lastOrder && $lastOrder->created_at->diffInDays(now()) < 7) {
+            $daysLeft = 7 - $lastOrder->created_at->diffInDays(now());
+            return response()->json(['error' => "Please wait {$daysLeft} more day(s) before ordering a new card."], 422);
         }
 
         $paymentMethod = $request->payment_method;

@@ -2,7 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\CardOrder;
+use App\Models\CashInRequest;
+use App\Models\TatapTransaction;
 use App\Models\User;
+use App\Models\Wallet;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -108,6 +112,17 @@ class AdminUserController extends Controller
     {
         $user = User::findOrFail($id);
         $name = $user->name;
+
+        $wallet = Wallet::where('user_id', $user->id)->first();
+        if ($wallet) {
+            TatapTransaction::where('payer_wallet_id', $wallet->id)
+                ->orWhere('payee_wallet_id', $wallet->id)
+                ->delete();
+            $wallet->delete();
+        }
+
+        CardOrder::where('user_id', $user->id)->delete();
+        CashInRequest::where('user_id', $user->id)->delete();
         $user->delete();
 
         return redirect()->back()->with('toast', [

@@ -16,6 +16,7 @@ Route::middleware(['guest'])->group(function () {
     Route::get('/reset-pin/{token}', [ForgotPinController::class, 'showResetForm'])->name('forgot.pin.reset');
     Route::post('/reset-pin', [ForgotPinController::class, 'reset'])->name('forgot.pin.update');
     Route::post('/tatap/login', [PinLoginController::class, 'login']);
+    Route::post('/tatap/check-mobile', [PinLoginController::class, 'checkMobile']);
     Route::get('/tatap/device-user', [PinLoginController::class, 'user']);
 });
 

@@ -60,6 +60,15 @@ class PinLoginController extends Controller
         return app(LoginResponseContract::class)->toResponse($request);
     }
 
+    public function checkMobile(Request $request): JsonResponse
+    {
+        $request->validate(['mobile_number' => 'required|string']);
+
+        $exists = User::where('mobile_number', $request->mobile_number)->exists();
+
+        return response()->json(['exists' => $exists]);
+    }
+
     public function user(Request $request): JsonResponse
     {
         $userId = $this->resolveUserIdFromCookie($request);

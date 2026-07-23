@@ -18,7 +18,13 @@ class CardOrderController extends Controller
             ->get()
             ->map(fn ($o) => $this->formatOrder($o));
 
-        $approved = CardOrder::whereIn('status', ['approved', 'rejected'])
+        $active = CardOrder::whereIn('status', ['approved', 'packing', 'ready'])
+            ->with('user')
+            ->latest()
+            ->get()
+            ->map(fn ($o) => $this->formatOrder($o));
+
+        $history = CardOrder::whereIn('status', ['rejected', 'delivered'])
             ->with('user')
             ->latest()
             ->limit(20)
@@ -27,7 +33,8 @@ class CardOrderController extends Controller
 
         return Inertia::render('admin/CardOrders', [
             'pending' => $pending,
-            'history' => $approved,
+            'active' => $active,
+            'history' => $history,
         ]);
     }
 
@@ -74,6 +81,30 @@ class CardOrderController extends Controller
         return redirect()->back()->with('toast', [
             'type' => 'success',
             'message' => 'Card order rejected',
+        ]);
+    }
+
+    public function updateStatus(Request $request, int $id): RedirectResponse
+    {
+        $request->validate([
+            'status' => 'required|string|in:packing,ready,delivered',
+        ]);
+
+        $order = CardOrder::findOrFail($id);
+
+        if (! in_array($order->status, ['approved', 'packing', 'ready'])) {
+            return redirect()->back()->with('toast', [
+                'type' => 'error',
+                'message' => 'Order cannot be updated from current status',
+            ]);
+        }
+
+        $order->status = $request->status;
+        $order->save();
+
+        return redirect()->back()->with('toast', [
+            'type' => 'success',
+            'message' => 'Card order status updated to '.ucfirst($request->status),
         ]);
     }
 

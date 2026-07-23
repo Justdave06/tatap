@@ -91,6 +91,7 @@ class TatapController extends Controller
                 'id' => $o->id,
                 'amount' => (float) $o->amount,
                 'payment_method' => $o->payment_method,
+                'delivery_type' => $o->shipping_address === 'Pickup at store' ? 'pickup' : 'ship',
                 'status' => $o->status,
                 'rejection_reason' => $o->rejection_reason,
                 'date' => $o->created_at->toISOString(),
