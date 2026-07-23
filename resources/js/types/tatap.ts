@@ -1,4 +1,4 @@
-export type TransactionType = 'sent' | 'received' | 'cashout';
+export type TransactionType = 'sent' | 'received' | 'cashout' | 'topup';
 export type TransactionStatus = 'completed' | 'pending';
 
 export interface Transaction {

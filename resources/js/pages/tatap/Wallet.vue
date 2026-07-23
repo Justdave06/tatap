@@ -4,6 +4,7 @@ import {
     ArrowRight,
     Banknote,
     CheckCircle,
+    Clock,
     HandCoins,
     Loader2,
     PlusCircle,
@@ -32,13 +33,14 @@ const {
     cashoutMin,
     cashoutMax,
     calculateTopUpBreakdown,
-    completeTopUp,
+    requestTopUp,
 } = useTatap();
 
 const basePath = '/tatap';
 const recentTransactions = getRecentTransactions(5);
 const qrValue = getQrPayload();
-const page = usePage<{ user: { name: string; id: string; balance: number } }>();
+const page = usePage<{ user: { name: string; id: string; balance: number }; gcash_qr_url: string }>();
+const gcashQrUrl = page.props.gcash_qr_url;
 
 // Bottom sheet visibility
 const showReceiveSheet = ref(false);
@@ -46,13 +48,12 @@ const showTopUpSheet = ref(false);
 const showCashOutSheet = ref(false);
 
 // Top Up state
-type TopUpStep = 'amount' | 'processing' | 'success';
+type TopUpStep = 'amount' | 'qr' | 'pending';
 const topUpStep = ref<TopUpStep>('amount');
 const topUpAmount = ref('');
 const selectedTopUpChannel = ref<Channel | null>(null);
-const topUpProcessingText = ref('');
-const topUpSuccessCredited = ref(0);
-const topUpSuccessRef = ref('');
+const topUpPendingRef = ref('');
+const topUpPendingProcessing = ref(false);
 
 const topUpBreakdown = computed(() => {
     const num = parseFloat(topUpAmount.value);
@@ -74,31 +75,26 @@ function handleTopUpAmountInput(event: Event) {
     topUpAmount.value = raw;
 }
 
-function sleep(ms: number): Promise<void> {
-    return new Promise((resolve) => setTimeout(resolve, ms));
+function handleTopUpShowQr() {
+    if (!isTopUpValid.value) return;
+    topUpStep.value = 'qr';
 }
 
-async function handleTopUpProceed() {
-    if (!isTopUpValid.value || !selectedTopUpChannel.value) return;
+async function handleTopUpPaid() {
+    if (!isTopUpValid.value || !selectedTopUpChannel.value || topUpPendingProcessing.value) return;
+    topUpPendingProcessing.value = true;
+
     const num = parseFloat(topUpAmount.value);
     const channel = selectedTopUpChannel.value;
+    const result = await requestTopUp(num, channel.id, channel.name);
 
-    topUpStep.value = 'processing';
-    topUpProcessingText.value = `Redirecting to ${channel.name}...`;
-    await sleep(1500);
-    topUpProcessingText.value = `Opening ${channel.name} payment page...`;
-    await sleep(1500);
-    topUpProcessingText.value = `Processing payment of ${formatCurrency(num)}...`;
-    await sleep(2000);
+    topUpPendingProcessing.value = false;
 
-    const result = await completeTopUp(num, channel.id, channel.name);
     if (result.success) {
-        topUpSuccessCredited.value = result.credited;
-        topUpSuccessRef.value = result.refNumber;
-        topUpStep.value = 'success';
-        toast.success(result.message, { duration: 3000 });
+        topUpPendingRef.value = result.refNumber;
+        topUpStep.value = 'pending';
+        toast.success(result.message, { duration: 4000 });
     } else {
-        topUpStep.value = 'amount';
         toast.error(result.message, { duration: 3000 });
     }
 }
@@ -108,7 +104,8 @@ function closeTopUpSheet() {
     topUpStep.value = 'amount';
     topUpAmount.value = '';
     selectedTopUpChannel.value = null;
-    topUpSuccessCredited.value = 0;
+    topUpPendingRef.value = '';
+    topUpPendingProcessing.value = false;
 }
 
 // Cash Out state
@@ -374,30 +371,57 @@ onUnmounted(() => {
                             </button>
                         </div>
 
-                        <!-- Processing -->
-                        <div v-if="topUpStep === 'processing'" class="flex flex-col items-center py-10">
-                            <div class="mb-6 flex h-20 w-20 items-center justify-center rounded-full bg-[#10B981]/10">
-                                <Loader2 class="h-10 w-10 animate-spin text-[#10B981]" />
+                        <!-- QR Code — Show admin's GCash QR -->
+                        <div v-if="topUpStep === 'qr'" class="space-y-4">
+                            <div class="text-center">
+                                <p class="text-sm font-semibold text-[#1C1C1E]">Scan to Pay via {{ selectedTopUpChannel?.name }}</p>
+                                <p class="text-xs text-gray-400 mt-1">Pay {{ formatCurrency(topUpBreakdown.total) }} including fee</p>
                             </div>
-                            <p class="text-center text-base font-semibold text-[#1C1C1E]">{{ topUpProcessingText }}</p>
-                            <p class="mt-2 text-center text-sm text-gray-400">Please do not close this page</p>
+
+                            <div class="flex items-center justify-center rounded-2xl border-2 border-dashed border-gray-200 bg-gray-50 p-6">
+                                <img
+                                    :src="gcashQrUrl"
+                                    :alt="`${selectedTopUpChannel?.name} QR Code`"
+                                    class="max-w-[180px] h-auto"
+                                />
+                            </div>
+
+                            <div class="rounded-xl bg-amber-50 p-3">
+                                <p class="text-xs text-amber-700 text-center leading-relaxed">
+                                    Open your <strong>{{ selectedTopUpChannel?.name }}</strong> app, scan the QR, pay
+                                    <strong>{{ formatCurrency(topUpBreakdown.total) }}</strong>, then tap "I've Paid"
+                                </p>
+                            </div>
+
+                            <button
+                                type="button"
+                                class="w-full rounded-2xl py-4 text-base font-semibold text-white bg-[#10B981] shadow-[0_4px_16px_rgba(16,185,129,0.3)] hover:bg-[#059669] active:scale-[0.98] disabled:opacity-50 transition-all duration-300"
+                                :disabled="topUpPendingProcessing"
+                                @click="handleTopUpPaid"
+                            >
+                                <span v-if="topUpPendingProcessing" class="inline-flex items-center gap-2">
+                                    <Loader2 class="h-5 w-5 animate-spin" />
+                                    Submitting...
+                                </span>
+                                <span v-else>I've Paid</span>
+                            </button>
                         </div>
 
-                        <!-- Success -->
-                        <div v-else-if="topUpStep === 'success'" class="flex flex-col items-center py-6">
-                            <div class="mb-5 flex h-16 w-16 items-center justify-center rounded-full bg-[#10B981]/10">
-                                <CheckCircle class="h-10 w-10 text-[#10B981]" />
+                        <!-- Pending Approval -->
+                        <div v-else-if="topUpStep === 'pending'" class="flex flex-col items-center py-6">
+                            <div class="mb-5 flex h-16 w-16 items-center justify-center rounded-full bg-amber-50">
+                                <Clock class="h-10 w-10 text-amber-500" />
                             </div>
                             <div class="text-center">
-                                <p class="text-lg font-bold text-[#1C1C1E]">Payment Successful</p>
-                                <p class="mt-1 text-sm text-gray-400">Your wallet has been credited</p>
+                                <p class="text-lg font-bold text-[#1C1C1E]">Pending Approval</p>
+                                <p class="mt-1 text-sm text-gray-400">Admin will verify and credit your wallet</p>
                             </div>
 
                             <div class="mt-5 w-full rounded-2xl bg-[#F2F2F7] p-5">
                                 <div class="space-y-3">
                                     <div class="flex items-center justify-between">
-                                        <span class="text-sm text-gray-500">Amount Received</span>
-                                        <span class="text-lg font-bold text-[#10B981]">{{ formatCurrency(topUpSuccessCredited) }}</span>
+                                        <span class="text-sm text-gray-500">Amount</span>
+                                        <span class="text-lg font-bold text-[#10B981]">{{ formatCurrency(topUpBreakdown.credited) }}</span>
                                     </div>
                                     <div class="flex items-center justify-between">
                                         <span class="text-sm text-gray-500">Channel</span>
@@ -406,7 +430,7 @@ onUnmounted(() => {
                                     <div class="border-t border-gray-200 pt-3">
                                         <div class="flex items-center justify-between">
                                             <span class="text-sm text-gray-500">Reference Number</span>
-                                            <span class="font-mono text-xs font-bold text-[#1C1C1E]">{{ topUpSuccessRef }}</span>
+                                            <span class="font-mono text-xs font-bold text-[#1C1C1E]">{{ topUpPendingRef }}</span>
                                         </div>
                                     </div>
                                 </div>
@@ -483,9 +507,9 @@ onUnmounted(() => {
                                         : 'bg-gray-200 text-gray-400 cursor-not-allowed',
                                 ]"
                                 :disabled="!isTopUpValid"
-                                @click="handleTopUpProceed"
+                                @click="handleTopUpShowQr"
                             >
-                                Proceed to Payment
+                                Next
                             </button>
                         </div>
                     </div>

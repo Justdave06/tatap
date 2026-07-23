@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\TatapTransaction;
 use App\Models\Wallet;
 use Illuminate\Support\Facades\Auth;
 use Inertia\Inertia;
@@ -39,11 +40,12 @@ class TatapController extends Controller
         ];
     }
 
-    private function renderPage(string $page): Response
+    private function renderPage(string $page, array $extra = []): Response
     {
-        return Inertia::render('tatap/'.$page, [
+        return Inertia::render('tatap/'.$page, array_merge([
             'user' => $this->currentWalletData(),
-        ]);
+            'gcash_qr_url' => asset(config('tatap.gcash_qr_path')),
+        ], $extra));
     }
 
     public function wallet(): Response
@@ -69,5 +71,46 @@ class TatapController extends Controller
     public function profile(): Response
     {
         return $this->renderPage('Profile');
+    }
+
+    public function adminCashIn(): Response
+    {
+        $pendingCashIns = TatapTransaction::where('type', 'topup')
+            ->where('status', 'pending')
+            ->with('payer.user')
+            ->orderByDesc('created_at')
+            ->get()
+            ->map(fn ($tx) => [
+                'id' => $tx->id,
+                'user_name' => $tx->payer->user->name,
+                'user_tatap_id' => $tx->payer->tatap_id,
+                'amount' => (float) $tx->amount,
+                'channel' => $tx->channel,
+                'reference' => $tx->reference,
+                'date' => $tx->created_at->toISOString(),
+            ]);
+
+        $approvedCashIns = TatapTransaction::where('type', 'topup')
+            ->where('status', 'completed')
+            ->with('payer.user')
+            ->orderByDesc('created_at')
+            ->limit(20)
+            ->get()
+            ->map(fn ($tx) => [
+                'id' => $tx->id,
+                'user_name' => $tx->payer->user->name,
+                'user_tatap_id' => $tx->payer->tatap_id,
+                'amount' => (float) $tx->amount,
+                'channel' => $tx->channel,
+                'reference' => $tx->reference,
+                'date' => $tx->created_at->toISOString(),
+            ]);
+
+        return Inertia::render('tatap/AdminCashIn', [
+            'user' => $this->currentWalletData(),
+            'pendingCashIns' => $pendingCashIns,
+            'approvedCashIns' => $approvedCashIns,
+            'gcash_qr_url' => asset(config('tatap.gcash_qr_path')),
+        ]);
     }
 }

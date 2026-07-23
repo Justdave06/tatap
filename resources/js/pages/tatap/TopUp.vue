@@ -1,37 +1,35 @@
 <script setup lang="ts">
-import { Head, router } from '@inertiajs/vue3';
-import { ArrowLeft, CheckCircle, Loader2 } from '@lucide/vue';
+import { Head, router, usePage } from '@inertiajs/vue3';
+import { ArrowLeft, CheckCircle, Clock, Loader2 } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import { toast } from 'vue-sonner';
 import ChannelSelector from '@/components/tatap/ChannelSelector.vue';
 import { useTatap } from '@/composables/useTatap';
 import type { Channel } from '@/types/tatap';
 
-const { channels, calculateTopUpBreakdown, completeTopUp, formatCurrency } = useTatap();
+const { channels, calculateTopUpBreakdown, requestTopUp, formatCurrency } = useTatap();
 const basePath = '/tatap';
+const page = usePage<{ gcash_qr_url: string }>();
+const gcashQrUrl = page.props.gcash_qr_url;
 
-type Step = 'amount' | 'processing' | 'success';
+type Step = 'amount' | 'qr' | 'pending';
 
 const step = ref<Step>('amount');
 const amountInput = ref('');
 const selectedChannel = ref<Channel | null>(null);
-const processingText = ref('');
-const successRef = ref('');
-const successCredited = ref(0);
+const pendingRef = ref('');
+const pendingProcessing = ref(false);
 
 const breakdown = computed(() => {
     const num = parseFloat(amountInput.value);
-
     if (isNaN(num) || num <= 0) {
         return { total: 0, fee: 0, credited: 0 };
     }
-
     return calculateTopUpBreakdown(num);
 });
 
 const isValid = computed(() => {
     const num = parseFloat(amountInput.value);
-
     return !isNaN(num) && num > 0 && selectedChannel.value !== null;
 });
 
@@ -39,15 +37,8 @@ function handleAmountInput(event: Event) {
     const input = event.target as HTMLInputElement;
     const raw = input.value.replace(/[^0-9.]/g, '');
     const parts = raw.split('.');
-
-    if (parts.length > 2) {
-        return;
-    }
-
-    if (parts[1] && parts[1].length > 2) {
-        return;
-    }
-
+    if (parts.length > 2) return;
+    if (parts[1] && parts[1].length > 2) return;
     amountInput.value = raw;
 }
 
@@ -55,35 +46,26 @@ function handleChannelSelect(channel: Channel) {
     selectedChannel.value = channel;
 }
 
-async function handleProceed() {
-    if (!isValid.value || !selectedChannel.value) {
-        return;
-    }
+function handleShowQr() {
+    if (!isValid.value) return;
+    step.value = 'qr';
+}
+
+async function handlePaid() {
+    if (!isValid.value || !selectedChannel.value || pendingProcessing.value) return;
+    pendingProcessing.value = true;
 
     const num = parseFloat(amountInput.value);
     const channel = selectedChannel.value;
+    const result = await requestTopUp(num, channel.id, channel.name);
 
-    // Step 1: Show processing
-    step.value = 'processing';
-    processingText.value = `Redirecting to ${channel.name}...`;
-    await sleep(1500);
-
-    processingText.value = `Opening ${channel.name} payment page...`;
-    await sleep(1500);
-
-    processingText.value = `Processing payment of ${formatCurrency(num)}...`;
-    await sleep(2000);
-
-    // Step 2: Complete the top-up
-    const result = await completeTopUp(num, channel.id, channel.name);
+    pendingProcessing.value = false;
 
     if (result.success) {
-        successRef.value = result.refNumber;
-        successCredited.value = result.credited;
-        step.value = 'success';
-        toast.success(result.message, { duration: 3000 });
+        pendingRef.value = result.refNumber;
+        step.value = 'pending';
+        toast.success(result.message, { duration: 4000 });
     } else {
-        step.value = 'amount';
         toast.error(result.message, { duration: 3000 });
     }
 }
@@ -92,8 +74,12 @@ function handleDone() {
     router.visit(basePath, { preserveState: true });
 }
 
-function sleep(ms: number): Promise<void> {
-    return new Promise((resolve) => setTimeout(resolve, ms));
+function goBack() {
+    if (step.value === 'qr') {
+        step.value = 'amount';
+    } else {
+        router.visit(basePath, { preserveState: true });
+    }
 }
 </script>
 
@@ -105,7 +91,7 @@ function sleep(ms: number): Promise<void> {
             <button
                 type="button"
                 class="flex h-10 w-10 items-center justify-center rounded-xl bg-gray-100 transition-colors hover:bg-gray-200"
-                @click="step === 'amount' ? router.visit(basePath, { preserveState: true }) : undefined"
+                @click="goBack"
             >
                 <ArrowLeft class="h-5 w-5 text-[#1C1C1E]" />
             </button>
@@ -128,6 +114,7 @@ function sleep(ms: number): Promise<void> {
                         :value="amountInput"
                         class="w-full rounded-xl border-2 border-gray-100 bg-[#F2F2F7] py-4 pl-8 pr-4 text-left text-2xl font-bold text-[#1C1C1E] transition-colors focus:border-[#10B981] focus:outline-none"
                         @input="handleAmountInput"
+                        @keydown.enter="handleShowQr"
                     />
                 </div>
             </div>
@@ -141,7 +128,7 @@ function sleep(ms: number): Promise<void> {
                 </p>
                 <div class="space-y-2.5">
                     <div class="flex items-center justify-between">
-                        <span class="text-sm text-gray-500">Total Amount Sent</span>
+                        <span class="text-sm text-gray-500">Total Amount to Pay</span>
                         <span class="text-sm font-semibold text-[#1C1C1E]">{{ formatCurrency(breakdown.total) }}</span>
                     </div>
                     <div class="flex items-center justify-between">
@@ -175,39 +162,71 @@ function sleep(ms: number): Promise<void> {
                         : 'bg-gray-200 text-gray-400 cursor-not-allowed',
                 ]"
                 :disabled="!isValid"
-                @click="handleProceed"
+                @click="handleShowQr"
             >
-                Proceed to Payment
+                Next
             </button>
         </div>
 
-        <!-- Step: Processing (simulated redirect) -->
-        <div v-if="step === 'processing'" class="flex flex-col items-center py-16">
-            <div class="mb-6 flex h-20 w-20 items-center justify-center rounded-full bg-[#10B981]/10">
-                <Loader2 class="h-10 w-10 animate-spin text-[#10B981]" />
+        <!-- Step: QR Code — Show admin's GCash QR for user to scan -->
+        <div v-if="step === 'qr'" class="space-y-5">
+            <div class="rounded-2xl bg-white p-5 shadow-[0_2px_12px_rgba(0,0,0,0.06)] text-center">
+                <p class="mb-4 text-sm font-semibold text-[#1C1C1E]">Scan to Pay via {{ selectedChannel?.name }}</p>
+
+                <div class="mx-auto flex items-center justify-center rounded-2xl border-2 border-dashed border-gray-200 bg-gray-50 p-6">
+                    <img
+                        :src="gcashQrUrl"
+                        :alt="`${selectedChannel?.name} QR Code`"
+                        class="max-w-[220px] h-auto"
+                    />
+                </div>
+
+                <div class="mt-4 space-y-1">
+                    <p class="text-sm text-gray-500">Amount to Pay</p>
+                    <p class="text-2xl font-bold text-[#10B981]">{{ formatCurrency(breakdown.total) }}</p>
+                    <p class="text-xs text-gray-400">Includes {{ formatCurrency(breakdown.fee) }} processing fee</p>
+                </div>
             </div>
-            <p class="text-center text-base font-semibold text-[#1C1C1E]">
-                {{ processingText }}
-            </p>
-            <p class="mt-2 text-center text-sm text-gray-400">
-                Please do not close this page
-            </p>
+
+            <div class="rounded-2xl bg-amber-50 p-4">
+                <p class="text-xs text-amber-700 text-center leading-relaxed">
+                    1. Open your <strong>{{ selectedChannel?.name }}</strong> app<br />
+                    2. Scan the QR code above<br />
+                    3. Pay <strong>{{ formatCurrency(breakdown.total) }}</strong><br />
+                    4. Come back and tap "I've Paid" below
+                </p>
+            </div>
+
+            <button
+                type="button"
+                class="w-full rounded-2xl py-4 text-base font-semibold text-white transition-all duration-300 ease-[cubic-bezier(0.25,1,0.5,1)] bg-[#10B981] shadow-[0_4px_16px_rgba(16,185,129,0.3)] hover:bg-[#059669] active:scale-[0.98] disabled:opacity-50"
+                :disabled="pendingProcessing"
+                @click="handlePaid"
+            >
+                <span v-if="pendingProcessing" class="inline-flex items-center gap-2">
+                    <Loader2 class="h-5 w-5 animate-spin" />
+                    Submitting...
+                </span>
+                <span v-else>I've Paid</span>
+            </button>
         </div>
 
-        <!-- Step: Success -->
-        <div v-if="step === 'success'" class="flex flex-col items-center py-10">
-            <div class="mb-5 flex h-20 w-20 items-center justify-center rounded-full bg-[#10B981]/10">
-                <CheckCircle class="h-12 w-12 text-[#10B981]" />
+        <!-- Step: Pending Approval -->
+        <div v-if="step === 'pending'" class="flex flex-col items-center py-10">
+            <div class="mb-5 flex h-20 w-20 items-center justify-center rounded-full bg-amber-50">
+                <Clock class="h-12 w-12 text-amber-500" />
             </div>
 
-            <h2 class="text-xl font-bold text-[#1C1C1E]">Payment Successful</h2>
-            <p class="mt-2 text-sm text-gray-400">Your wallet has been credited</p>
+            <h2 class="text-xl font-bold text-[#1C1C1E]">Pending Approval</h2>
+            <p class="mt-2 text-sm text-gray-400 text-center max-w-xs">
+                Your top-up request has been submitted. The admin will verify your payment and credit your wallet.
+            </p>
 
             <div class="mt-6 w-full rounded-2xl bg-[#F2F2F7] p-5">
                 <div class="space-y-3">
                     <div class="flex items-center justify-between">
-                        <span class="text-sm text-gray-500">Amount Received</span>
-                        <span class="text-lg font-bold text-[#10B981]">{{ formatCurrency(successCredited) }}</span>
+                        <span class="text-sm text-gray-500">Amount</span>
+                        <span class="text-lg font-bold text-[#10B981]">{{ formatCurrency(breakdown.credited) }}</span>
                     </div>
                     <div class="flex items-center justify-between">
                         <span class="text-sm text-gray-500">Channel</span>
@@ -216,11 +235,15 @@ function sleep(ms: number): Promise<void> {
                     <div class="border-t border-gray-200 pt-3">
                         <div class="flex items-center justify-between">
                             <span class="text-sm text-gray-500">Reference Number</span>
-                            <span class="font-mono text-xs font-bold text-[#1C1C1E]">{{ successRef }}</span>
+                            <span class="font-mono text-xs font-bold text-[#1C1C1E]">{{ pendingRef }}</span>
                         </div>
                     </div>
                 </div>
             </div>
+
+            <p class="mt-4 text-xs text-gray-400 text-center">
+                You can check the status in your transaction history
+            </p>
 
             <button
                 type="button"

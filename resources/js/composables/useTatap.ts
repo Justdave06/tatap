@@ -191,7 +191,7 @@ function calculateTopUpBreakdown(amount: number): TopUpBreakdown {
     return { total: amount, fee, credited };
 }
 
-async function completeTopUp(amount: number, channelId: string, channelName: string): Promise<{ success: boolean; refNumber: string; credited: number; message: string }> {
+async function requestTopUp(amount: number, channelId: string, channelName: string): Promise<{ success: boolean; refNumber: string; message: string }> {
     const breakdown = calculateTopUpBreakdown(amount);
 
     try {
@@ -201,30 +201,29 @@ async function completeTopUp(amount: number, channelId: string, channelName: str
             body: JSON.stringify({
                 tatap_id: state.userProfile.id,
                 amount: breakdown.credited,
+                channel: channelId,
             }),
         });
 
         const data = await res.json();
 
         if (!res.ok) {
-            return { success: false, refNumber: '', credited: 0, message: data.error || 'Top-up failed' };
+            return { success: false, refNumber: '', message: data.error || 'Top-up failed' };
         }
-
-        state.balance = data.balance;
 
         state.transactions.unshift({
             id: `txn-${Date.now()}`,
-            type: 'received',
+            type: 'topup',
             amount: breakdown.credited,
             description: `Top-up via ${channelName}`,
             date: new Date().toISOString(),
-            status: 'completed',
+            status: 'pending',
             channel: data.reference,
         });
 
-        return { success: true, refNumber: data.reference, credited: breakdown.credited, message: `${formatCurrency(breakdown.credited)} credited successfully` };
+        return { success: true, refNumber: data.reference, message: data.message || 'Top-up request submitted for approval' };
     } catch {
-        return { success: false, refNumber: '', credited: 0, message: 'Network error. Please try again.' };
+        return { success: false, refNumber: '', message: 'Network error. Please try again.' };
     }
 }
 
@@ -265,7 +264,7 @@ export function useTatap() {
         cashoutMin: CASHOUT_MIN,
         cashoutMax: CASHOUT_MAX,
         calculateTopUpBreakdown,
-        completeTopUp,
+        requestTopUp,
         getRecentTransactions,
         getAllTransactions,
         getQrPayload,

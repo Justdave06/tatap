@@ -52,13 +52,19 @@ return `Yesterday, ${time}`;
             :class="[
                 transaction.type === 'received'
                     ? 'bg-emerald-50 text-emerald-500'
-                    : transaction.type === 'cashout'
-                        ? 'bg-amber-50 text-amber-500'
-                        : 'bg-red-50 text-red-500',
+                    : transaction.type === 'topup'
+                        ? 'bg-blue-50 text-blue-500'
+                        : transaction.type === 'cashout'
+                            ? 'bg-amber-50 text-amber-500'
+                            : 'bg-red-50 text-red-500',
             ]"
         >
             <ArrowDownLeft
                 v-if="transaction.type === 'received'"
+                class="h-5 w-5"
+            />
+            <Banknote
+                v-else-if="transaction.type === 'topup'"
                 class="h-5 w-5"
             />
             <Banknote
@@ -83,12 +89,14 @@ return `Yesterday, ${time}`;
                 :class="[
                     transaction.type === 'received'
                         ? 'text-emerald-500'
-                        : transaction.type === 'cashout'
-                            ? 'text-amber-500'
-                            : 'text-[#1C1C1E]',
+                        : transaction.type === 'topup'
+                            ? 'text-blue-500'
+                            : transaction.type === 'cashout'
+                                ? 'text-amber-500'
+                                : 'text-[#1C1C1E]',
                 ]"
             >
-                {{ transaction.type === 'received' ? '+' : '-' }}{{ formatCurrency(transaction.amount) }}
+                {{ transaction.type === 'received' || transaction.type === 'topup' ? '+' : '-' }}{{ formatCurrency(transaction.amount) }}
             </p>
             <div class="mt-0.5 flex items-center justify-end gap-1">
                 <div

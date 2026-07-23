@@ -150,15 +150,15 @@ class PaymentController extends Controller
         $request->validate([
             'tatap_id' => 'required|string',
             'amount' => 'required|numeric|min:0.01',
+            'channel' => 'nullable|string',
         ]);
 
-        $wallet = Wallet::where('tatap_id', $request->tatap_id)->lockForUpdate()->first();
+        $wallet = Wallet::where('tatap_id', $request->tatap_id)->first();
         if (! $wallet) {
             return response()->json(['error' => 'Wallet not found'], 404);
         }
 
         $amount = round((float) $request->amount, 2);
-        $wallet->increment('balance', $amount);
 
         $reference = 'TOPUP-'.date('Ymd').'-'.strtoupper(substr(uniqid(), -6));
 
@@ -168,13 +168,14 @@ class PaymentController extends Controller
             'amount' => $amount,
             'type' => 'topup',
             'reference' => $reference,
-            'status' => 'completed',
+            'channel' => $request->channel,
+            'status' => 'pending',
         ]);
 
         return response()->json([
             'success' => true,
-            'balance' => (float) $wallet->fresh()->balance,
             'reference' => $reference,
+            'message' => 'Top-up request submitted for approval',
         ]);
     }
 

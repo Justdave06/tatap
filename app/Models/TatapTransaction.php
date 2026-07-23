@@ -9,7 +9,7 @@ class TatapTransaction extends Model
 {
     protected $table = 'tatap_transactions';
 
-    protected $fillable = ['payer_wallet_id', 'payee_wallet_id', 'amount', 'type', 'reference', 'status'];
+    protected $fillable = ['payer_wallet_id', 'payee_wallet_id', 'amount', 'type', 'reference', 'status', 'channel'];
 
     protected $casts = [
         'amount' => 'decimal:2',
