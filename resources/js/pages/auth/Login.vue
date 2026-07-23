@@ -1,59 +1,38 @@
 <script setup lang="ts">
 import { Head, router, usePage } from '@inertiajs/vue3';
-import { computed, ref, watch } from 'vue';
+import { computed, ref } from 'vue';
+import { Phone, Loader2 } from '@lucide/vue';
 import PasskeyVerify from '@/components/PasskeyVerify.vue';
 import PinInput from '@/components/tatap/PinInput.vue';
 import TextLink from '@/components/TextLink.vue';
-import { Spinner } from '@/components/ui/spinner';
 
 defineProps<{
     status?: string;
 }>();
 
 const page = usePage();
+const mobileNumber = ref('');
 const pin = ref('');
 const processing = ref(false);
-const pinError = ref(false);
 const loginError = ref<string | null>(null);
 
 const errors = computed(() => page.props.errors as Record<string, string>);
 
-watch(pin, (val) => {
-    if (val.length === 4 && !processing.value) {
-        submitPin(val);
-    }
-});
+function handleSubmit() {
+    if (processing.value) return;
+    if (pin.value.length !== 4) return;
 
-watch(() => errors.value.password, (val) => {
-    if (val) {
-        processing.value = false;
-        pin.value = '';
-        loginError.value = val;
-        pinError.value = true;
-        setTimeout(() => {
- pinError.value = false; 
-}, 300);
-    }
-});
-
-watch(() => errors.value, (val) => {
-    const errorMessages = Object.values(val).filter(Boolean);
-
-    if (errorMessages.length > 0) {
-        loginError.value = errorMessages[0];
-    }
-}, { deep: true });
-
-function submitPin(completedPin: string) {
     processing.value = true;
     loginError.value = null;
 
     router.post('/tatap/login', {
-        password: completedPin,
+        mobile_number: mobileNumber.value,
+        password: pin.value,
     }, {
-        onError: (errors) => {
-            console.error('Login error:', errors);
+        onError: (errs) => {
+            console.error('Login error:', errs);
             processing.value = false;
+            pin.value = '';
         },
         onFinish: () => {
             processing.value = false;
@@ -73,13 +52,35 @@ function submitPin(completedPin: string) {
     </div>
 
     <div
-        v-if="loginError && !status"
+        v-if="loginError"
         class="mb-3 rounded-xl bg-red-50 p-3 text-center text-sm font-medium text-red-600"
     >
         {{ loginError }}
     </div>
 
-    <div class="relative z-10">
+    <div class="relative z-10 space-y-5">
+        <div class="tatap-field">
+            <label for="login-mobile">Mobile number</label>
+            <div class="tatap-input-wrap">
+                <span class="tatap-leading">
+                    <Phone :size="18" />
+                </span>
+                <input
+                    id="login-mobile"
+                    v-model="mobileNumber"
+                    type="tel"
+                    required
+                    autofocus
+                    autocomplete="tel"
+                    placeholder="+63 9XX XXX XXXX"
+                />
+            </div>
+            <p
+                v-if="errors.mobile_number"
+                class="mt-1 text-xs text-red-500"
+            >{{ errors.mobile_number }}</p>
+        </div>
+
         <div class="tatap-field">
             <label class="mb-1 block text-center text-sm font-medium text-[#1C1C1E]">Enter your 4-digit PIN</label>
             <PinInput
@@ -87,20 +88,36 @@ function submitPin(completedPin: string) {
                 :length="4"
                 class="mt-2"
                 :disabled="processing"
+                @complete="handleSubmit"
             />
+            <p
+                v-if="errors.password"
+                class="mt-1 text-center text-xs text-red-500"
+            >{{ errors.password }}</p>
         </div>
 
-        <Spinner v-if="processing" class="mt-4 mx-auto" />
+        <button
+            type="button"
+            class="tatap-button !mt-6"
+            :disabled="processing || pin.length !== 4"
+            @click="handleSubmit"
+        >
+            <span v-if="processing" class="inline-flex items-center gap-2">
+                <Loader2 class="h-4 w-4 animate-spin" />
+                Logging in...
+            </span>
+            <span v-else>Log in</span>
+        </button>
 
         <!-- Forgot PIN -->
-        <p class="mt-4 text-center text-sm">
+        <p class="text-center text-sm">
             <TextLink href="/forgot-pin" class="!text-xs !font-semibold">
                 Forgot PIN?
             </TextLink>
         </p>
 
         <!-- Face ID / Passkey -->
-        <div class="mt-4">
+        <div class="mt-2">
             <PasskeyVerify
                 label="Login with Face ID"
                 loading-label="Authenticating..."

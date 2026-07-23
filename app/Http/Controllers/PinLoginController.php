@@ -18,7 +18,7 @@ class PinLoginController extends Controller
 {
     public function login(Request $request): RedirectResponse
     {
-        $throttleKey = $request->cookie('tatap_device_id') ?: $request->ip();
+        $throttleKey = $request->input('mobile_number', $request->ip());
 
         if (RateLimiter::tooManyAttempts('pin-login:'.$throttleKey, 5)) {
             $seconds = RateLimiter::availableIn('pin-login:'.$throttleKey);
@@ -29,30 +29,23 @@ class PinLoginController extends Controller
         }
 
         $request->validate([
+            'mobile_number' => ['required', 'string'],
             'password' => ['required', 'string', 'size:4', 'digits:4'],
         ]);
 
-        $userId = $this->resolveUserIdFromCookie($request);
-
-        if (! $userId) {
-            return back()->withErrors([
-                'password' => 'Incorrect Pin',
-            ]);
-        }
-
-        $user = User::find($userId);
+        $user = User::where('mobile_number', $request->mobile_number)->first();
 
         if (! $user) {
             return back()->withErrors([
-                'password' => 'Incorrect Pin',
-            ]);
+                'mobile_number' => 'Mobile number not registered.',
+            ])->withInput();
         }
 
         if (! Hash::check($request->password, $user->password)) {
             RateLimiter::hit('pin-login:'.$throttleKey, 60);
 
             return back()->withErrors([
-                'password' => 'Incorrect Pin',
+                'password' => 'Incorrect PIN for this account.',
             ])->withInput(['pin_error' => true]);
         }
 
