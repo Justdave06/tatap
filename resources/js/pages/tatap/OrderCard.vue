@@ -300,18 +300,15 @@ function goBack() {
         </div>
 
         <!-- Step 4: Done -->
-        <div v-else-if="step === 'done'" class="flex flex-col items-center py-10">
+        <div v-else-if="step === 'done'" class="flex flex-col items-center py-10 px-4">
             <div class="mb-5 flex h-16 w-16 items-center justify-center rounded-full bg-emerald-50">
                 <CheckCircle class="h-10 w-10 text-emerald-500" />
             </div>
             <p class="text-lg font-bold text-[#1C1C1E]">Order Submitted</p>
-            <p class="mt-1 text-sm text-gray-400 text-center">
-                <template v-if="selectedMethod === 'tatap_wallet'">
-                    Your card has been ordered! ₱{{ CARD_PRICE }} was deducted from your wallet.
-                </template>
-                <template v-else>
-                    Your card order is pending approval. We'll notify you once it's on its way.
-                </template>
+            <p class="mt-2 text-sm text-gray-500 text-center leading-relaxed">
+                Thank you for ordering Tatap Card <strong>₱{{ CARD_PRICE }}</strong>.<br />
+                Check the status of your card
+                <button type="button" class="text-[#10B981] font-semibold underline" @click="router.visit('/tatap/my-orders', { preserveState: true })">here</button>.
             </p>
             <button type="button" class="mt-6 tatap-button" @click="router.visit(basePath, { preserveState: true })">
                 Back to Wallet

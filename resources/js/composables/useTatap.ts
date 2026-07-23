@@ -87,6 +87,8 @@ async function processPayment(
     }
 
     try {
+        const csrfToken = (document.querySelector('meta[name="csrf-token"]') as HTMLMetaElement)?.content || '';
+
         const body: Record<string, string | number> = {
             customer_tatap_id: customerTatapId,
             merchant_tatap_id: merchantTatapId,
@@ -97,12 +99,17 @@ async function processPayment(
             body.pin = pin;
         }
 
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 15000);
+
         const res = await fetch('/api/tatap/pay', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': csrfToken },
             body: JSON.stringify(body),
+            signal: controller.signal,
         });
 
+        clearTimeout(timeout);
         const data = await res.json();
 
         if (res.status === 428 && data.requires_pin) {

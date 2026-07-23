@@ -11,6 +11,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Storage;
 
@@ -62,6 +63,14 @@ class PaymentController extends Controller
 
         $requiresPin = $this->shouldRequirePin($customerTatapId, $amount);
 
+        Log::debug('PaymentController@pay', [
+            'customer_tatap_id' => $customerTatapId,
+            'amount' => $amount,
+            'requires_pin' => $requiresPin,
+            'pin_provided' => ! is_null($pin),
+            'pin_length' => strlen($pin ?? ''),
+        ]);
+
         if ($requiresPin && ! $pin) {
             $reason = $amount > self::PIN_THRESHOLD_AMOUNT ? 'amount_exceeded' : 'frequent_scans';
 
@@ -73,9 +82,19 @@ class PaymentController extends Controller
 
         if ($requiresPin && $pin) {
             $verifyPin = new VerifyPin;
+
             if (! $verifyPin->verify($customerWallet->user, $pin)) {
+                Log::warning('PaymentController@pay - Invalid PIN', [
+                    'user_id' => $customerWallet->user->id,
+                    'pin_length' => strlen($pin),
+                ]);
+
                 return response()->json(['error' => 'Invalid PIN'], 401);
             }
+
+            Log::info('PaymentController@pay - PIN verified successfully', [
+                'user_id' => $customerWallet->user->id,
+            ]);
         }
 
         $this->incrementScanAttempts($customerTatapId);

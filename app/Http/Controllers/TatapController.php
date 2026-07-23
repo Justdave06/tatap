@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\CardOrder;
 use App\Models\TatapTransaction;
 use App\Models\Wallet;
 use Illuminate\Support\Facades\Auth;
@@ -78,6 +79,27 @@ class TatapController extends Controller
     public function orderCard(): Response
     {
         return $this->renderPage('OrderCard');
+    }
+
+    public function myOrders(): Response
+    {
+        $user = Auth::user();
+        $orders = CardOrder::where('user_id', $user->id)
+            ->latest()
+            ->get()
+            ->map(fn ($o) => [
+                'id' => $o->id,
+                'amount' => (float) $o->amount,
+                'payment_method' => $o->payment_method,
+                'status' => $o->status,
+                'rejection_reason' => $o->rejection_reason,
+                'date' => $o->created_at->toISOString(),
+                'approved_at' => $o->approved_at?->toISOString(),
+            ]);
+
+        return $this->renderPage('MyOrders', [
+            'orders' => $orders,
+        ]);
     }
 
     public function adminCashIn(): Response
