@@ -141,9 +141,8 @@ return;
     topUpPendingProcessing.value = false;
 
     if (result.success) {
-        topUpPendingRef.value = result.refNumber;
-        topUpStep.value = 'pending';
         toast.success(result.message, { duration: 4000 });
+        closeTopUpSheet();
     } else {
         toast.error(result.message, { duration: 3000 });
     }
@@ -498,7 +497,7 @@ clearInterval(balanceInterval);
                                     <Loader2 class="h-5 w-5 animate-spin" />
                                     Submitting...
                                 </span>
-                                <span v-else>Submit</span>
+                                <span v-else>Done</span>
                             </button>
                         </div>
 
