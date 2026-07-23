@@ -15,7 +15,7 @@ async function handleManualSubmit() {
     const trimmed = manualInput.value.trim();
 
     if (trimmed.length === 0) {
-return;
+        return;
 }
 
     emit('detected', trimmed);
@@ -27,7 +27,7 @@ async function handleFileUpload(event: Event) {
     const file = input.files?.[0];
 
     if (!file) {
-return;
+        return;
 }
 
     isProcessing.value = true;

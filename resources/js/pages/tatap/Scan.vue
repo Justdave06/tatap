@@ -101,8 +101,10 @@ async function handleScanDetected(value: string) {
             failedMessage.value = result.message;
             phase.value = 'failed';
         }
-    } catch {
-        failedMessage.value = 'Could not read QR code. Please try again.';
+    } catch (e) {
+        failedMessage.value = e instanceof SyntaxError
+            ? 'Invalid QR code format. Please try again.'
+            : 'Could not read QR code. Please try again.';
         phase.value = 'failed';
     }
 }
