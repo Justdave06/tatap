@@ -11,7 +11,10 @@ const flipped = ref(false);
 const stage = ref<'idle' | 'shrink' | 'grow'>('idle');
 
 function handleFlip() {
-    if (stage.value !== 'idle') return;
+    if (stage.value !== 'idle') {
+return;
+}
+
     stage.value = 'shrink';
     setTimeout(() => {
         flipped.value = !flipped.value;

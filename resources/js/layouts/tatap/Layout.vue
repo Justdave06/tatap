@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { usePage, router } from '@inertiajs/vue3';
 import {
-    ShieldCheck,
     Wallet,
     Clock,
     User,
@@ -14,24 +13,11 @@ const currentPath = computed(() => page.url);
 
 const basePath = '/tatap';
 
-const isAdmin = computed(() => !!(page.props.auth?.user as Record<string, unknown> | null)?.is_admin);
-
-const tabs = computed(() => {
-    const items = [
-        { name: 'Wallet', path: basePath, icon: Wallet },
-    ];
-
-    if (isAdmin.value) {
-        items.push({ name: 'Approval', path: `${basePath}/admin/cash-in`, icon: ShieldCheck });
-    }
-
-    items.push(
-        { name: 'History', path: `${basePath}/history`, icon: Clock },
-        { name: 'Profile', path: `${basePath}/profile`, icon: User },
-    );
-
-    return items;
-});
+const tabs = computed(() => [
+    { name: 'Wallet', path: basePath, icon: Wallet },
+    { name: 'History', path: `${basePath}/history`, icon: Clock },
+    { name: 'Profile', path: `${basePath}/profile`, icon: User },
+]);
 
 function isActive(path: string): boolean {
     if (path === basePath) {

@@ -11,6 +11,3 @@ Route::middleware(['auth', 'verified'])->prefix('tatap')->group(function () {
     Route::get('/profile', [TatapController::class, 'profile'])->name('tatap.profile');
 });
 
-Route::middleware(['auth', 'verified', 'admin'])->prefix('tatap/admin')->group(function () {
-    Route::get('/cash-in', [TatapController::class, 'adminCashIn'])->name('tatap.admin.cashIn');
-});

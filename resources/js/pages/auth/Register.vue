@@ -3,8 +3,8 @@ import { Head, router, setLayoutProps } from '@inertiajs/vue3';
 import { ArrowLeft, Mail, Phone, User } from '@lucide/vue';
 import { computed, ref, watch, watchEffect } from 'vue';
 import InputError from '@/components/InputError.vue';
-import TextLink from '@/components/TextLink.vue';
 import PinInput from '@/components/tatap/PinInput.vue';
+import TextLink from '@/components/TextLink.vue';
 import { Spinner } from '@/components/ui/spinner';
 import { login } from '@/routes';
 
@@ -30,6 +30,7 @@ const submitting = ref(false);
 
 const stepIndex = computed(() => {
     const steps: Step[] = ['info', 'create-pin', 'confirm-pin'];
+
     return steps.indexOf(step.value) + 1;
 });
 

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Actions\VerifyPin;
+use App\Models\CashInRequest;
 use App\Models\TatapTransaction;
 use App\Models\Wallet;
 use Illuminate\Http\JsonResponse;
@@ -10,6 +11,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\Storage;
 
 class PaymentController extends Controller
 {
@@ -151,6 +153,7 @@ class PaymentController extends Controller
             'tatap_id' => 'required|string',
             'amount' => 'required|numeric|min:0.01',
             'channel' => 'nullable|string',
+            'receipt' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:5120',
         ]);
 
         $wallet = Wallet::where('tatap_id', $request->tatap_id)->first();
@@ -159,23 +162,25 @@ class PaymentController extends Controller
         }
 
         $amount = round((float) $request->amount, 2);
+        $receiptPath = null;
 
-        $reference = 'TOPUP-'.date('Ymd').'-'.strtoupper(substr(uniqid(), -6));
+        if ($request->hasFile('receipt')) {
+            $receiptPath = $request->file('receipt')->store('receipts', 'public');
+        }
 
-        TatapTransaction::create([
-            'payer_wallet_id' => $wallet->id,
-            'payee_wallet_id' => $wallet->id,
+        $cashIn = CashInRequest::create([
+            'user_id' => $wallet->user_id,
+            'wallet_id' => $wallet->id,
             'amount' => $amount,
-            'type' => 'topup',
-            'reference' => $reference,
             'channel' => $request->channel,
+            'receipt_path' => $receiptPath,
             'status' => 'pending',
         ]);
 
         return response()->json([
             'success' => true,
-            'reference' => $reference,
-            'message' => 'Top-up request submitted for approval',
+            'id' => $cashIn->id,
+            'message' => 'Cash-in request submitted for approval',
         ]);
     }
 

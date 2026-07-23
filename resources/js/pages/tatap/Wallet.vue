@@ -6,6 +6,7 @@ import {
     CheckCircle,
     Clock,
     HandCoins,
+    ImagePlus,
     Loader2,
     PlusCircle,
     ScanLine,
@@ -54,15 +55,22 @@ const topUpAmount = ref('');
 const selectedTopUpChannel = ref<Channel | null>(null);
 const topUpPendingRef = ref('');
 const topUpPendingProcessing = ref(false);
+const topUpReceiptFile = ref<File | null>(null);
+const topUpReceiptPreview = ref<string | null>(null);
 
 const topUpBreakdown = computed(() => {
     const num = parseFloat(topUpAmount.value);
-    if (isNaN(num) || num <= 0) return { total: 0, fee: 0, credited: 0 };
+
+    if (isNaN(num) || num <= 0) {
+return { total: 0, fee: 0, credited: 0 };
+}
+
     return calculateTopUpBreakdown(num);
 });
 
 const isTopUpValid = computed(() => {
     const num = parseFloat(topUpAmount.value);
+
     return !isNaN(num) && num > 0 && selectedTopUpChannel.value !== null;
 });
 
@@ -70,23 +78,65 @@ function handleTopUpAmountInput(event: Event) {
     const input = event.target as HTMLInputElement;
     const raw = input.value.replace(/[^0-9.]/g, '');
     const parts = raw.split('.');
-    if (parts.length > 2) return;
-    if (parts[1] && parts[1].length > 2) return;
+
+    if (parts.length > 2) {
+return;
+}
+
+    if (parts[1] && parts[1].length > 2) {
+return;
+}
+
     topUpAmount.value = raw;
 }
 
 function handleTopUpShowQr() {
-    if (!isTopUpValid.value) return;
+    if (!isTopUpValid.value) {
+return;
+}
+
     topUpStep.value = 'qr';
 }
 
+function handleTopUpReceiptSelected(event: Event) {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+
+    if (!file) {
+return;
+}
+
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+        toast.error('Please select a JPG, PNG, or WEBP image');
+
+        return;
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+        toast.error('Image must be under 5MB');
+
+        return;
+    }
+
+    topUpReceiptFile.value = file;
+    topUpReceiptPreview.value = URL.createObjectURL(file);
+}
+
+function topUpClearReceipt() {
+    topUpReceiptFile.value = null;
+    topUpReceiptPreview.value = null;
+}
+
 async function handleTopUpPaid() {
-    if (!isTopUpValid.value || !selectedTopUpChannel.value || topUpPendingProcessing.value) return;
+    if (!isTopUpValid.value || !selectedTopUpChannel.value || topUpPendingProcessing.value) {
+return;
+}
+
     topUpPendingProcessing.value = true;
 
     const num = parseFloat(topUpAmount.value);
     const channel = selectedTopUpChannel.value;
-    const result = await requestTopUp(num, channel.id, channel.name);
+    const result = await requestTopUp(num, channel.id, channel.name, topUpReceiptFile.value ?? undefined);
 
     topUpPendingProcessing.value = false;
 
@@ -106,6 +156,8 @@ function closeTopUpSheet() {
     selectedTopUpChannel.value = null;
     topUpPendingRef.value = '';
     topUpPendingProcessing.value = false;
+    topUpReceiptFile.value = null;
+    topUpReceiptPreview.value = null;
 }
 
 // Cash Out state
@@ -117,6 +169,7 @@ const cashOutError = ref('');
 
 const isCashOutValid = computed(() => {
     const num = parseFloat(cashOutAmount.value);
+
     return !isNaN(num) && num >= cashoutMin && num <= cashoutMax && selectedCashOutChannel.value !== null && num <= state.balance;
 });
 
@@ -124,19 +177,30 @@ function handleCashOutAmountInput(event: Event) {
     const input = event.target as HTMLInputElement;
     const raw = input.value.replace(/[^0-9.]/g, '');
     const parts = raw.split('.');
-    if (parts.length > 2) return;
-    if (parts[1] && parts[1].length > 2) return;
+
+    if (parts.length > 2) {
+return;
+}
+
+    if (parts[1] && parts[1].length > 2) {
+return;
+}
+
     cashOutAmount.value = raw;
     cashOutError.value = '';
 }
 
 async function handleCashOut() {
-    if (!isCashOutValid.value || !selectedCashOutChannel.value) return;
+    if (!isCashOutValid.value || !selectedCashOutChannel.value) {
+return;
+}
+
     const num = parseFloat(cashOutAmount.value);
     cashOutProcessing.value = true;
     await new Promise((resolve) => setTimeout(resolve, 1500));
     const result = await cashOut(num, selectedCashOutChannel.value.id, selectedCashOutChannel.value.name);
     cashOutProcessing.value = false;
+
     if (result.success) {
         cashOutSuccess.value = true;
         toast.success(result.message, { duration: 3000 });
@@ -158,12 +222,18 @@ let balanceInterval: ReturnType<typeof setInterval> | null = null;
 
 onMounted(() => {
     const userData = page.props.user;
-    if (userData) initWallet(userData);
+
+    if (userData) {
+initWallet(userData);
+}
+
     balanceInterval = setInterval(() => fetchBalance(), 5000);
 });
 
 onUnmounted(() => {
-    if (balanceInterval) clearInterval(balanceInterval);
+    if (balanceInterval) {
+clearInterval(balanceInterval);
+}
 });
 </script>
 
@@ -371,10 +441,10 @@ onUnmounted(() => {
                             </button>
                         </div>
 
-                        <!-- QR Code — Show admin's GCash QR -->
+                        <!-- QR Code + Receipt Upload -->
                         <div v-if="topUpStep === 'qr'" class="space-y-4">
                             <div class="text-center">
-                                <p class="text-sm font-semibold text-[#1C1C1E]">Scan to Pay via {{ selectedTopUpChannel?.name }}</p>
+                                <p class="text-sm font-semibold text-[#1C1C1E]">Pay via {{ selectedTopUpChannel?.name }}</p>
                                 <p class="text-xs text-gray-400 mt-1">Pay {{ formatCurrency(topUpBreakdown.total) }} including fee</p>
                             </div>
 
@@ -388,22 +458,47 @@ onUnmounted(() => {
 
                             <div class="rounded-xl bg-amber-50 p-3">
                                 <p class="text-xs text-amber-700 text-center leading-relaxed">
-                                    Open your <strong>{{ selectedTopUpChannel?.name }}</strong> app, scan the QR, pay
-                                    <strong>{{ formatCurrency(topUpBreakdown.total) }}</strong>, then tap "I've Paid"
+                                    1. Open <strong>{{ selectedTopUpChannel?.name }}</strong> app<br />
+                                    2. Scan QR &amp; pay <strong>{{ formatCurrency(topUpBreakdown.total) }}</strong><br />
+                                    3. Screenshot receipt &amp; upload below
                                 </p>
+                            </div>
+
+                            <!-- Receipt Upload -->
+                            <div v-if="!topUpReceiptPreview" class="flex flex-col items-center gap-2 rounded-xl border-2 border-dashed border-gray-200 bg-gray-50 p-4">
+                                <label class="flex cursor-pointer flex-col items-center gap-1">
+                                    <ImagePlus class="h-6 w-6 text-gray-300" />
+                                    <p class="text-xs font-medium text-gray-500">Upload receipt screenshot</p>
+                                    <input
+                                        type="file"
+                                        accept="image/jpeg,image/png,image/webp"
+                                        class="hidden"
+                                        @change="handleTopUpReceiptSelected"
+                                    />
+                                </label>
+                            </div>
+                            <div v-else class="relative rounded-xl bg-gray-50 p-2">
+                                <button
+                                    type="button"
+                                    class="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full bg-red-500 text-white"
+                                    @click="topUpClearReceipt"
+                                >
+                                    <X class="h-3 w-3" />
+                                </button>
+                                <img :src="topUpReceiptPreview" alt="Receipt" class="max-h-32 w-full rounded-lg object-contain" />
                             </div>
 
                             <button
                                 type="button"
                                 class="w-full rounded-2xl py-4 text-base font-semibold text-white bg-[#10B981] shadow-[0_4px_16px_rgba(16,185,129,0.3)] hover:bg-[#059669] active:scale-[0.98] disabled:opacity-50 transition-all duration-300"
-                                :disabled="topUpPendingProcessing"
+                                :disabled="topUpPendingProcessing || !topUpReceiptFile"
                                 @click="handleTopUpPaid"
                             >
                                 <span v-if="topUpPendingProcessing" class="inline-flex items-center gap-2">
                                     <Loader2 class="h-5 w-5 animate-spin" />
                                     Submitting...
                                 </span>
-                                <span v-else>I've Paid</span>
+                                <span v-else>Submit</span>
                             </button>
                         </div>
 

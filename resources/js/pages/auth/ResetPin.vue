@@ -3,8 +3,8 @@ import { Form, Head, setLayoutProps } from '@inertiajs/vue3';
 import { ArrowLeft } from '@lucide/vue';
 import { ref, computed, watchEffect } from 'vue';
 import InputError from '@/components/InputError.vue';
-import TextLink from '@/components/TextLink.vue';
 import PinInput from '@/components/tatap/PinInput.vue';
+import TextLink from '@/components/TextLink.vue';
 import {
     InputOTP,
     InputOTPGroup,
@@ -36,6 +36,7 @@ const pinMismatch = ref(false);
 
 const stepIndex = computed(() => {
     const steps: Step[] = ['otp', 'create-pin', 'confirm-pin'];
+
     return steps.indexOf(step.value) + 1;
 });
 

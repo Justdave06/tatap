@@ -33,18 +33,27 @@ const scanData = ref<{ customerTatapId: string; amount: number } | null>(null);
 
 onMounted(() => {
     const userData = page.props.user;
+
     if (userData) {
         initWallet(userData);
     }
 });
 
 function handleKeyPress(key: string) {
-    if (key === '.' && amountString.value.includes('.')) return;
+    if (key === '.' && amountString.value.includes('.')) {
+return;
+}
+
     if (key === '.' && amountString.value === '') {
         amountString.value = '0.';
+
         return;
     }
-    if (amountString.value.includes('.') && amountString.value.split('.')[1]?.length >= 2) return;
+
+    if (amountString.value.includes('.') && amountString.value.split('.')[1]?.length >= 2) {
+return;
+}
+
     amountString.value += key;
     errorMessage.value = '';
 }
@@ -56,10 +65,13 @@ function handleClear() {
 
 function handleScan() {
     const num = parseFloat(amountString.value);
+
     if (isNaN(num) || num <= 0) {
         errorMessage.value = 'Please enter a valid amount first';
+
         return;
     }
+
     showScanner.value = true;
 }
 
@@ -73,6 +85,7 @@ async function handleScanDetected(value: string) {
         if (!parsed.customer_id || !parsed.secure_token) {
             failedMessage.value = 'Invalid Tatap QR code detected';
             phase.value = 'failed';
+
             return;
         }
 
@@ -89,6 +102,7 @@ async function handleScanDetected(value: string) {
             customerPin.value = '';
             pinError.value = '';
             phase.value = 'pin_entry';
+
             return;
         }
 
@@ -110,7 +124,9 @@ async function handleScanDetected(value: string) {
 }
 
 async function handlePinSubmit(pin: string) {
-    if (!scanData.value) return;
+    if (!scanData.value) {
+return;
+}
 
     pinProcessing.value = true;
     pinError.value = '';
@@ -126,6 +142,7 @@ async function handlePinSubmit(pin: string) {
         if (result.requiresPin) {
             pinError.value = 'PIN is required for this transaction';
             pinProcessing.value = false;
+
             return;
         }
 

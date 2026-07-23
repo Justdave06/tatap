@@ -51,9 +51,13 @@ function initWallet(userData: { name: string; id: string; balance: number }): vo
 }
 
 async function fetchBalance(): Promise<void> {
-    if (!state.userProfile.id) return;
+    if (!state.userProfile.id) {
+return;
+}
+
     try {
         const res = await fetch(`/api/tatap/wallet/${state.userProfile.id}`);
+
         if (res.ok) {
             const data = await res.json();
             state.balance = data.balance;
@@ -144,9 +148,11 @@ async function cashOut(amount: number, channelId: string, channelName: string): 
     if (amount < CASHOUT_MIN) {
         return { success: false, message: `Minimum cash out amount is ₱${CASHOUT_MIN.toLocaleString()}` };
     }
+
     if (amount > CASHOUT_MAX) {
         return { success: false, message: `Maximum cash out amount is ₱${CASHOUT_MAX.toLocaleString()}` };
     }
+
     if (amount > state.balance) {
         return { success: false, message: 'Insufficient balance' };
     }
@@ -188,21 +194,27 @@ async function cashOut(amount: number, channelId: string, channelName: string): 
 function calculateTopUpBreakdown(amount: number): TopUpBreakdown {
     const fee = Math.round(amount * 0.02 * 100) / 100;
     const credited = Math.round((amount - fee) * 100) / 100;
+
     return { total: amount, fee, credited };
 }
 
-async function requestTopUp(amount: number, channelId: string, channelName: string): Promise<{ success: boolean; refNumber: string; message: string }> {
+async function requestTopUp(amount: number, channelId: string, channelName: string, receipt?: File): Promise<{ success: boolean; refNumber: string; message: string }> {
     const breakdown = calculateTopUpBreakdown(amount);
 
     try {
+        const formData = new FormData();
+        formData.append('tatap_id', state.userProfile.id);
+        formData.append('amount', String(breakdown.credited));
+        formData.append('channel', channelId);
+
+        if (receipt) {
+            formData.append('receipt', receipt);
+        }
+
         const res = await fetch('/api/tatap/top-up', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-            body: JSON.stringify({
-                tatap_id: state.userProfile.id,
-                amount: breakdown.credited,
-                channel: channelId,
-            }),
+            headers: { 'Accept': 'application/json' },
+            body: formData,
         });
 
         const data = await res.json();
@@ -218,10 +230,10 @@ async function requestTopUp(amount: number, channelId: string, channelName: stri
             description: `Top-up via ${channelName}`,
             date: new Date().toISOString(),
             status: 'pending',
-            channel: data.reference,
+            channel: data.reference || data.id,
         });
 
-        return { success: true, refNumber: data.reference, message: data.message || 'Top-up request submitted for approval' };
+        return { success: true, refNumber: data.reference || data.id, message: data.message || 'Cash-in request submitted for approval' };
     } catch {
         return { success: false, refNumber: '', message: 'Network error. Please try again.' };
     }

@@ -30,18 +30,22 @@ const basePath = '/tatap';
 
 async function handleApprove(id: number) {
     processingId.value = id;
+
     try {
         const res = await fetch(`/api/admin/tatap/cash-ins/${id}/approve`, {
             method: 'POST',
             headers: { 'Accept': 'application/json' },
         });
         const data = await res.json();
+
         if (data.success) {
             const tx = pendingCashIns.value.find((c) => c.id === id);
+
             if (tx) {
                 approvedCashIns.value.unshift(tx);
                 pendingCashIns.value = pendingCashIns.value.filter((c) => c.id !== id);
             }
+
             toast.success(data.message, { duration: 3000 });
         } else {
             toast.error(data.error || 'Failed to approve', { duration: 3000 });
@@ -55,12 +59,14 @@ async function handleApprove(id: number) {
 
 async function handleReject(id: number) {
     processingId.value = id;
+
     try {
         const res = await fetch(`/api/admin/tatap/cash-ins/${id}/reject`, {
             method: 'POST',
             headers: { 'Accept': 'application/json' },
         });
         const data = await res.json();
+
         if (data.success) {
             pendingCashIns.value = pendingCashIns.value.filter((c) => c.id !== id);
             toast.success(data.message, { duration: 3000 });
@@ -76,6 +82,7 @@ async function handleReject(id: number) {
 
 function formatDate(dateStr: string): string {
     const d = new Date(dateStr);
+
     return d.toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric' }) + ' ' +
         d.toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit', hour12: true });
 }

@@ -11,7 +11,10 @@ const page = usePage<{ user: { name: string; id: string; balance: number } }>();
 
 onMounted(() => {
     const userData = page.props.user;
-    if (userData) initWallet(userData);
+
+    if (userData) {
+initWallet(userData);
+}
 });
 
 function logout() {
