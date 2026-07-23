@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Link, usePage } from '@inertiajs/vue3';
-import { BookOpen, FolderGit2, LayoutGrid, Users, Banknote, CreditCard } from '@lucide/vue';
-import { computed } from 'vue';
+import { BookOpen, FolderGit2, LayoutGrid, Users, Banknote, CreditCard, Shield, FileText } from '@lucide/vue';
+import { computed, ref, onMounted, onBeforeUnmount } from 'vue';
 import AppLogo from '@/components/AppLogo.vue';
 import NavFooter from '@/components/NavFooter.vue';
 import NavMain from '@/components/NavMain.vue';
@@ -21,6 +21,33 @@ import type { NavItem } from '@/types';
 const page = usePage();
 
 const isAdmin = computed(() => !!(page.props.auth?.user as Record<string, unknown> | null)?.is_admin);
+
+const counts = ref<Record<string, number>>({
+    pending_card_orders: 0,
+    pending_cash_ins: 0,
+    pending_disable_requests: 0,
+});
+
+let pollTimer: ReturnType<typeof setInterval> | null = null;
+
+async function fetchCounts() {
+    if (!isAdmin.value) return;
+    try {
+        const res = await fetch('/06062001djc/ceo/admin/counts');
+        if (res.ok) counts.value = await res.json();
+    } catch { /* ignore */ }
+}
+
+onMounted(() => {
+    if (isAdmin.value) {
+        fetchCounts();
+        pollTimer = setInterval(fetchCounts, 15000);
+    }
+});
+
+onBeforeUnmount(() => {
+    if (pollTimer) clearInterval(pollTimer);
+});
 
 const mainNavItems = computed<NavItem[]>(() => [
     {
@@ -45,11 +72,24 @@ return [];
             title: 'Cash-In',
             href: '/06062001djc/ceo/admin/cash-ins',
             icon: Banknote,
+            badge: counts.value.pending_cash_ins || undefined,
         },
         {
             title: 'Card Orders',
             href: '/06062001djc/ceo/admin/card-orders',
             icon: CreditCard,
+            badge: counts.value.pending_card_orders || undefined,
+        },
+        {
+            title: 'Cards Management',
+            href: '/06062001djc/ceo/admin/cards',
+            icon: Shield,
+            badge: counts.value.pending_disable_requests || undefined,
+        },
+        {
+            title: 'Reports',
+            href: '/06062001djc/ceo/admin/reports',
+            icon: FileText,
         },
     ];
 });

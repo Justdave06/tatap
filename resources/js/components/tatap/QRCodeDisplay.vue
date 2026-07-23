@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import QrcodeVue from 'qrcode.vue';
+import { computed } from 'vue';
 import { useTatap } from '@/composables/useTatap';
 
 const { getQrPayload } = useTatap();
 
-const qrValue = getQrPayload();
+const qrValue = computed(() => getQrPayload());
 </script>
 
 <template>

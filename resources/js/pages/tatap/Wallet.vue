@@ -39,7 +39,7 @@ const {
 
 const basePath = '/tatap';
 const recentTransactions = getRecentTransactions(5);
-const qrValue = getQrPayload();
+const qrValue = computed(() => getQrPayload());
 const page = usePage<{ user: { name: string; id: string; balance: number }; gcash_qr_url: string }>();
 const gcashQrUrl = page.props.gcash_qr_url;
 

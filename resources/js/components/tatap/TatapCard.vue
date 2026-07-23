@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { RotateCw } from '@lucide/vue';
 import QrcodeVue from 'qrcode.vue';
-import { ref } from 'vue';
+import { ref, computed } from 'vue';
 import { useTatap } from '@/composables/useTatap';
 
 const { getQrPayload, userId, userName } = useTatap();
 
-const qrValue = getQrPayload();
+const qrValue = computed(() => getQrPayload());
 const flipped = ref(false);
 const stage = ref<'idle' | 'shrink' | 'grow'>('idle');
 

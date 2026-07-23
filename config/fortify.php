@@ -143,8 +143,17 @@ return [
     */
 
     'passkeys' => [
-        'relying_party_id' => parse_url(config('app.url'), PHP_URL_HOST),
-        'allowed_origins' => [config('app.url')],
+        'relying_party_id' => env('PASSKEY_RP_ID', (function () {
+            try { $host = request()->getHost(); if ($host) return $host; } catch (\Exception) {}
+            return parse_url(config('app.url'), PHP_URL_HOST);
+        })()),
+        'allowed_origins' => (function () {
+            $origins = [config('app.url')];
+            try { $current = request()->schemeAndHttpHost(); if ($current) $origins[] = $current; } catch (\Exception) {}
+            $envOrigin = env('PASSKEY_ORIGIN');
+            if ($envOrigin) $origins[] = $envOrigin;
+            return array_values(array_unique(array_filter($origins)));
+        })(),
         'user_handle_secret' => env('PASSKEYS_USER_HANDLE_SECRET', config('app.key')),
         'timeout' => 60000,
     ],

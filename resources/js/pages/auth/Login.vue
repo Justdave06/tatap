@@ -99,7 +99,8 @@ function goBackToMobile() {
                 <p class="tatap-wordmark">tatap</p>
                 <p class="tatap-tagline">Cashless micro-payments</p>
             </div>
-            <div class="text-center">
+
+            <div class="mt-8 text-center">
                 <h2 class="text-lg font-bold text-[#1C1C1E]">Welcome back</h2>
                 <p class="mt-1 text-sm text-gray-400">Enter your mobile number to continue</p>
             </div>
@@ -149,6 +150,13 @@ function goBackToMobile() {
                     Next <UserCheck class="h-4 w-4" />
                 </span>
             </button>
+
+            <!-- Face ID / Passkey -->
+            <PasskeyVerify
+                label="Login with Face ID"
+                loading-label="Authenticating..."
+                separator="or enter your mobile number"
+            />
         </template>
 
         <!-- Step 2: PIN -->
@@ -201,14 +209,6 @@ function goBackToMobile() {
                 </TextLink>
             </p>
 
-            <!-- Face ID / Passkey -->
-            <div class="mt-2">
-                <PasskeyVerify
-                    label="Login with Face ID"
-                    loading-label="Authenticating..."
-                    separator="or"
-                />
-            </div>
         </template>
 
         <p class="tatap-auth-footer">

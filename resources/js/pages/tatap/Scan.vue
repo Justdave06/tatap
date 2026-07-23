@@ -31,6 +31,39 @@ const pinProcessing = ref(false);
 
 const scanData = ref<{ customerTatapId: string; amount: number } | null>(null);
 
+let audioCtx: AudioContext | null = null;
+
+function getAudioCtx(): AudioContext | null {
+    if (audioCtx) return audioCtx;
+    try {
+        audioCtx = new (window.AudioContext || (window as any).webkitAudioContext)();
+        return audioCtx;
+    } catch { return null; }
+}
+
+function playSuccessSound() {
+    try {
+        const ctx = getAudioCtx();
+        if (!ctx) return;
+        if (ctx.state === 'suspended') ctx.resume();
+        const oscillator = ctx.createOscillator();
+        const gain = ctx.createGain();
+        oscillator.connect(gain);
+        gain.connect(ctx.destination);
+        oscillator.type = 'sine';
+        oscillator.frequency.setValueAtTime(880, ctx.currentTime);
+        oscillator.frequency.setValueAtTime(1100, ctx.currentTime + 0.08);
+        gain.gain.setValueAtTime(1.0, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.25);
+        oscillator.start(ctx.currentTime);
+        oscillator.stop(ctx.currentTime + 0.25);
+    } catch { /* audio not available */ }
+}
+
+function vibrate() {
+    try { if (navigator.vibrate) navigator.vibrate(200); } catch { /* vibrate not available */ }
+}
+
 onMounted(() => {
     const userData = page.props.user;
 
@@ -89,6 +122,8 @@ async function handleScanDetected(value: string) {
             return;
         }
 
+        playSuccessSound();
+
         const customerTatapId = parsed.customer_id;
         const merchantTatapId = getMyTatapId();
         const num = parseFloat(amountString.value);
@@ -124,6 +159,10 @@ async function handleScanDetected(value: string) {
 }
 
 let pinTimeout: ReturnType<typeof setTimeout> | null = null;
+
+watch(phase, (val) => {
+    if (val === 'failed') vibrate();
+});
 
 watch(customerPin, (val) => {
     if (val.length === 4 && !pinProcessing.value && phase.value === 'pin_entry') {
@@ -345,7 +384,7 @@ function handleRetryFromFailed() {
                 class="flex-1 rounded-2xl bg-[#10B981] py-4 text-base font-semibold text-white shadow-[0_4px_16px_rgba(16,185,129,0.3)] transition-all duration-200 hover:bg-[#059669] active:scale-[0.98]"
                 @click="handleRetryFromFailed"
             >
-                Try Again
+                Scan Again
             </button>
         </div>
     </div>

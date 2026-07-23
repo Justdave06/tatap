@@ -15,10 +15,12 @@ class UserCard extends Model
         'status',
         'blocked_at',
         'block_reason',
+        'disable_requested_at',
     ];
 
     protected $casts = [
         'blocked_at' => 'datetime',
+        'disable_requested_at' => 'datetime',
     ];
 
     public function user(): BelongsTo
@@ -47,6 +49,30 @@ class UserCard extends Model
         $this->status = 'active';
         $this->blocked_at = null;
         $this->block_reason = null;
+        $this->disable_requested_at = null;
+        $this->save();
+    }
+
+    public function requestDisable(string $reason = null): void
+    {
+        $this->status = 'disable_requested';
+        $this->block_reason = $reason;
+        $this->disable_requested_at = now();
+        $this->save();
+    }
+
+    public function approveDisable(): void
+    {
+        $this->status = 'disabled';
+        $this->blocked_at = now();
+        $this->save();
+    }
+
+    public function rejectDisable(): void
+    {
+        $this->status = 'active';
+        $this->block_reason = null;
+        $this->disable_requested_at = null;
         $this->save();
     }
 }

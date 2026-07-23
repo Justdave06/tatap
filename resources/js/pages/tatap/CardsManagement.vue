@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head, router, usePage } from '@inertiajs/vue3';
-import { ArrowLeft, CreditCard, Shield, ShieldOff, RotateCcw, Loader2, Ban, AlertTriangle } from '@lucide/vue';
+import { ArrowLeft, CreditCard, Shield, ShieldOff, RotateCcw, Ban, AlertTriangle } from '@lucide/vue';
 import { ref, computed } from 'vue';
 import { toast } from 'vue-sonner';
 import { useTatap } from '@/composables/useTatap';
@@ -15,7 +15,7 @@ interface Card {
 }
 
 const page = usePage<{ user: { name: string; id: string; balance: number }; cards: Card[] }>();
-const { formatCurrency, initWallet } = useTatap();
+const { initWallet } = useTatap();
 
 const userData = page.props.user;
 if (userData?.id) initWallet(userData);

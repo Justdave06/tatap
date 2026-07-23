@@ -96,6 +96,8 @@ class TatapController extends Controller
             }
         }
 
+        $card = UserCard::where('user_id', $user->id)->latest()->first();
+
         return $this->renderPage('Profile', [
             'orderStatus' => [
                 'hasPendingOrder' => $hasPendingOrder,
@@ -103,6 +105,14 @@ class TatapController extends Controller
                 'cooldownDaysLeft' => $cooldownDaysLeft,
                 'latestStatus' => $latestOrder?->status,
             ],
+            'card' => $card ? [
+                'id' => $card->id,
+                'card_number' => $card->card_number,
+                'status' => $card->status,
+                'blocked_at' => $card->blocked_at?->toISOString(),
+                'block_reason' => $card->block_reason,
+                'disable_requested_at' => $card->disable_requested_at?->toISOString(),
+            ] : null,
         ]);
     }
 
@@ -203,17 +213,18 @@ class TatapController extends Controller
             return response()->json(['error' => 'Card is not active'], 422);
         }
 
-        $card->disable($request->reason);
+        $card->requestDisable($request->reason);
 
         return response()->json([
             'success' => true,
-            'message' => 'Card has been disabled',
+            'message' => 'Disable request submitted. Waiting for admin approval.',
             'card' => [
                 'id' => $card->id,
                 'card_number' => $card->card_number,
                 'status' => $card->status,
                 'blocked_at' => $card->blocked_at?->toISOString(),
                 'block_reason' => $card->block_reason,
+                'disable_requested_at' => $card->disable_requested_at?->toISOString(),
             ],
         ]);
     }
